@@ -208,8 +208,24 @@ top(M, Goal) :-
 top(M, M:top).
 :- endif.
 
-ntimes(_, N) :- N=:=0, !.
-ntimes(M, N) :- not_not_top(M), !, N1 is N-1, ntimes(M, N1).
+%   ntimes(:Goal, +N)
+%
+%   Run Goal N times.  By default each run is undone by backtracking,
+%   which discards its garbage before GC sees most of it.  After
+%   asserting iterate(det), the runs are chained deterministically, so
+%   their garbage stays on the stacks until GC reclaims it, as in a
+%   program that runs for a long time.
+
+:- dynamic(iterate/1).
+
+ntimes(M, N) :- iterate(det), !, ntimes_det(M, N).
+ntimes(M, N) :- ntimes_bt(M, N).
+
+ntimes_bt(_, N) :- N=:=0, !.
+ntimes_bt(M, N) :- not_not_top(M), !, N1 is N-1, ntimes_bt(M, N1).
+
+ntimes_det(_, N) :- N=:=0, !.
+ntimes_det(M, N) :- call(M), !, N1 is N-1, ntimes_det(M, N1).
 
 not_not_top(M) :- not_top(M), !, fail.
 not_not_top(_).
