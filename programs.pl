@@ -46,6 +46,14 @@ program(eval,		 10000).
 program(reader,		 21).
 program(xref,		 8).
 program(nlp,		 12).
+program(writer,		 7).
+program(rules,		 3).
+program(meta,		 10).
+program(chrlike,	 7).
+program(json,		 8).
+program(compiler,	 3).
+program(symbolic,	 20).
+program(datastruct,	 6).
 
 program_condition(perfect,      unbounded).
 program_condition(queens_clpfd, not(yap)).      % clpfd is broken in YAP 6.5.0
