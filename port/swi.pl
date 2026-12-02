@@ -94,7 +94,7 @@ opt_help(csv,         "Use CSV output format").
 opt_help(speedup,     "Speedup tests (10 means 10 times faster)").
 opt_help(calibrate,   "Generate program/2 clauses from current timing").
 opt_help(interleaved, "Time all tests interleaved or sequential").
-opt_help(det,         "Chain iterations deterministically instead of \
+opt_help(det,         "Chain iterations deterministically instead of \c
                        backtracking over each, so GC sees their garbage").
 
 opt_meta(speedup, 'TIMES').
