@@ -42,6 +42,11 @@ program(moded_path,      37773).
 program(det,	         169).
 program(eval,		 10000).
 
+% Programs representing patterns found in real code (2026)
+program(reader,		 21).
+program(xref,		 8).
+program(nlp,		 12).
+
 program_condition(perfect,      unbounded).
 program_condition(queens_clpfd, not(yap)).      % clpfd is broken in YAP 6.5.0
 program_condition(pingpong,     tabling).
