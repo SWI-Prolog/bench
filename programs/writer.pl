@@ -40,14 +40,14 @@ codes_sum([C|Cs], P, L0, L, N0, N, S0, S) :-
 portray_files([], C, C).
 portray_files([File|Files], C0, C) :-
     findall(Clause, src(File, Clause), Clauses),
-    portray_clauses(Clauses, C0, C1),
+    pp_clauses(Clauses, C0, C1),
     portray_files(Files, C1, C).
 
-portray_clauses([], C, C).
-portray_clauses([Clause|T], C0, C) :-
+pp_clauses([], C, C).
+pp_clauses([Clause|T], C0, C) :-
     number_vars(Clause, 0, _),
-    portray_clause(Clause, C0, C1),
-    portray_clauses(T, C1, C).
+    pp_clause(Clause, C0, C1),
+    pp_clauses(T, C1, C).
 
 		 /*******************************
 		 *           VARIABLES		*
@@ -87,26 +87,26 @@ number_args(I, Arity, T, N0, N) :-
 		 *            CLAUSES		*
 		 *******************************/
 
-%   portray_clause(+Clause, -Codes, ?Tail)
+%   pp_clause(+Clause, -Codes, ?Tail)
 
-portray_clause((:- Directive), C0, C) :-
+pp_clause((:- Directive), C0, C) :-
     !,
     C0 = [0':, 0'-, 0' |C1],
     portray_body(Directive, 1, 1199, C1, [0'., 0'\n|C]).
-portray_clause((Head :- true), C0, C) :-
+pp_clause((Head :- true), C0, C) :-
     !,
     wterm(Head, 1199, C0, [0'., 0'\n|C]).
-portray_clause((Head :- Body), C0, C) :-
+pp_clause((Head :- Body), C0, C) :-
     !,
     wterm(Head, 1199, C0, [0' , 0':, 0'-|C1]),
     nl_indent(1, C1, C2),
     portray_body(Body, 1, 1199, C2, [0'., 0'\n|C]).
-portray_clause((Head --> Body), C0, C) :-
+pp_clause((Head --> Body), C0, C) :-
     !,
     wterm(Head, 1199, C0, [0' , 0'-, 0'-, 0'>|C1]),
     nl_indent(1, C1, C2),
     portray_body(Body, 1, 1199, C2, [0'., 0'\n|C]).
-portray_clause(Fact, C0, C) :-
+pp_clause(Fact, C0, C) :-
     wterm(Fact, 1199, C0, [0'., 0'\n|C]).
 
 %   portray_body(+Goal, +Indent, +Pri, -Codes, ?Tail)
@@ -262,7 +262,7 @@ wterm({}(G), _, C0, C) :-
     wterm(G, 1200, C1, [0'}|C]).
 wterm(T, Pri, C0, C) :-
     functor(T, Name, 2),
-    infix_op(Name, OpPri, Type),
+    w_infix_op(Name, OpPri, Type),
     !,
     arg(1, T, L),
     arg(2, T, R),
@@ -274,7 +274,7 @@ wterm(T, Pri, C0, C) :-
     infix_space(Name, RC, C3).
 wterm(T, Pri, C0, C) :-
     functor(T, Name, 1),
-    prefix_op(Name, OpPri, Type),
+    w_prefix_op(Name, OpPri, Type),
     \+ is_op_atom(T),
     !,
     arg(1, T, A),
@@ -309,7 +309,7 @@ wlist(T, [0'||C0], C) :-
 is_op_atom(T) :-
     arg(1, T, A),
     atom(A),
-    infix_op(A, _, _).
+    w_infix_op(A, _, _).
 
 open_paren(OpPri, Pri, C0, C1, C2, C) :-
     (   OpPri > Pri
@@ -409,8 +409,8 @@ embrace_atom(A, Pri) :-
         symbol_char(C)
     ).
 
-is_op(A, P) :- infix_op(A, P, _), !.
-is_op(A, P) :- prefix_op(A, P, _).
+is_op(A, P) :- w_infix_op(A, P, _), !.
+is_op(A, P) :- w_prefix_op(A, P, _).
 
 		 /*******************************
 		 *             ATOMS		*
@@ -583,68 +583,68 @@ append_codes([H|T], L, [H|R]) :-
 		 *           OPERATORS		*
 		 *******************************/
 
-prefix_op(:-, 1200, fx).
-prefix_op(?-, 1200, fx).
-prefix_op(dynamic, 1150, fx).
-prefix_op(discontiguous, 1150, fx).
-prefix_op(initialization, 1150, fx).
-prefix_op(meta_predicate, 1150, fx).
-prefix_op(module_transparent, 1150, fx).
-prefix_op(multifile, 1150, fx).
-prefix_op(public, 1150, fx).
-prefix_op(thread_local, 1150, fx).
-prefix_op(table, 1150, fx).
-prefix_op(\+, 900, fy).
-prefix_op(-, 200, fy).
-prefix_op(+, 200, fy).
-prefix_op(\, 200, fy).
-prefix_op($, 1, fx).
+w_prefix_op(:-, 1200, fx).
+w_prefix_op(?-, 1200, fx).
+w_prefix_op(dynamic, 1150, fx).
+w_prefix_op(discontiguous, 1150, fx).
+w_prefix_op(initialization, 1150, fx).
+w_prefix_op(meta_predicate, 1150, fx).
+w_prefix_op(module_transparent, 1150, fx).
+w_prefix_op(multifile, 1150, fx).
+w_prefix_op(public, 1150, fx).
+w_prefix_op(thread_local, 1150, fx).
+w_prefix_op(table, 1150, fx).
+w_prefix_op(\+, 900, fy).
+w_prefix_op(-, 200, fy).
+w_prefix_op(+, 200, fy).
+w_prefix_op(\, 200, fy).
+w_prefix_op($, 1, fx).
 
-infix_op(:-, 1200, xfx).
-infix_op(-->, 1200, xfx).
-infix_op(=>, 1200, xfx).
-infix_op(;, 1100, xfy).
-infix_op('|', 1100, xfy).
-infix_op(->, 1050, xfy).
-infix_op(*->, 1050, xfy).
-infix_op(',', 1000, xfy).
-infix_op(:=, 990, xfx).
-infix_op(=, 700, xfx).
-infix_op(\=, 700, xfx).
-infix_op(==, 700, xfx).
-infix_op(\==, 700, xfx).
-infix_op(@<, 700, xfx).
-infix_op(@>, 700, xfx).
-infix_op(@=<, 700, xfx).
-infix_op(@>=, 700, xfx).
-infix_op(=.., 700, xfx).
-infix_op(is, 700, xfx).
-infix_op(=:=, 700, xfx).
-infix_op(=\=, 700, xfx).
-infix_op(<, 700, xfx).
-infix_op(>, 700, xfx).
-infix_op(=<, 700, xfx).
-infix_op(>=, 700, xfx).
-infix_op(>:<, 700, xfx).
-infix_op(:<, 700, xfx).
-infix_op(as, 700, xfx).
-infix_op(:, 600, xfy).
-infix_op(+, 500, yfx).
-infix_op(-, 500, yfx).
-infix_op(/\, 500, yfx).
-infix_op(\/, 500, yfx).
-infix_op(xor, 500, yfx).
-infix_op(*, 400, yfx).
-infix_op(/, 400, yfx).
-infix_op(//, 400, yfx).
-infix_op(rdiv, 400, yfx).
-infix_op(<<, 400, yfx).
-infix_op(>>, 400, yfx).
-infix_op(mod, 400, yfx).
-infix_op(rem, 400, yfx).
-infix_op(div, 400, yfx).
-infix_op(**, 200, xfx).
-infix_op(^, 200, xfy).
+w_infix_op(:-, 1200, xfx).
+w_infix_op(-->, 1200, xfx).
+w_infix_op(=>, 1200, xfx).
+w_infix_op(;, 1100, xfy).
+w_infix_op('|', 1100, xfy).
+w_infix_op(->, 1050, xfy).
+w_infix_op(*->, 1050, xfy).
+w_infix_op(',', 1000, xfy).
+w_infix_op(:=, 990, xfx).
+w_infix_op(=, 700, xfx).
+w_infix_op(\=, 700, xfx).
+w_infix_op(==, 700, xfx).
+w_infix_op(\==, 700, xfx).
+w_infix_op(@<, 700, xfx).
+w_infix_op(@>, 700, xfx).
+w_infix_op(@=<, 700, xfx).
+w_infix_op(@>=, 700, xfx).
+w_infix_op(=.., 700, xfx).
+w_infix_op(is, 700, xfx).
+w_infix_op(=:=, 700, xfx).
+w_infix_op(=\=, 700, xfx).
+w_infix_op(<, 700, xfx).
+w_infix_op(>, 700, xfx).
+w_infix_op(=<, 700, xfx).
+w_infix_op(>=, 700, xfx).
+w_infix_op(>:<, 700, xfx).
+w_infix_op(:<, 700, xfx).
+w_infix_op(as, 700, xfx).
+w_infix_op(:, 600, xfy).
+w_infix_op(+, 500, yfx).
+w_infix_op(-, 500, yfx).
+w_infix_op(/\, 500, yfx).
+w_infix_op(\/, 500, yfx).
+w_infix_op(xor, 500, yfx).
+w_infix_op(*, 400, yfx).
+w_infix_op(/, 400, yfx).
+w_infix_op(//, 400, yfx).
+w_infix_op(rdiv, 400, yfx).
+w_infix_op(<<, 400, yfx).
+w_infix_op(>>, 400, yfx).
+w_infix_op(mod, 400, yfx).
+w_infix_op(rem, 400, yfx).
+w_infix_op(div, 400, yfx).
+w_infix_op(**, 200, xfx).
+w_infix_op(^, 200, xfy).
 
 expected(584832989).
 
