@@ -142,8 +142,119 @@ my_portray_clause((:- discontiguous(Terms))) =>
     format(':- discontiguous((~q)).~n', [Terms]).
 my_portray_clause((:- multifile(Terms))) =>
     format(':- multifile((~q)).~n', [Terms]).
+my_portray_clause(Term), fact(Term) =>
+    \+ \+ ( numbervars(Term, 0, _, [singletons(true)]),
+            pw(Term),
+            format('.~n')
+          ).
 my_portray_clause(Term) =>
-    portray_clause(Term).
+    portray_clause(current_output, Term, [module(iso_ops)]).
+
+fact((_:-_)) => fail.
+fact((_-->_)) => fail.
+fact((_=>_)) => fail.
+fact(_) => true.
+
+%!  pw(+Term)
+%
+%   Portable writer for facts: only ISO infix operators are written
+%   as operators and these are always embraced, atom operands of
+%   operators are embraced and other terms are written canonically.
+%   The result can be read by any Prolog system, whatever operators
+%   it defines.
+
+pw(T), T = '$VAR'(N), ( integer(N) ; N == '_' ) =>
+    write_term(T, [numbervars(true)]).
+pw(T), number(T) =>
+    (   T < 0
+    ->  format('(~q)', [T])
+    ;   format('~q', [T])
+    ).
+pw(T), T == [] =>
+    write('[]').
+pw(T), atom(T) =>
+    (   current_op(_, _, T)
+    ->  format('(~q)', [T])
+    ;   format('~q', [T])
+    ).
+pw(T), string(T) =>
+    format('~q', [T]).
+pw([H|T]) =>
+    write('['), pw(H), pw_tail(T).
+pw({}(X)) =>
+    write('{'), pw(X), write('}').
+pw(T), compound_name_arguments(T, N, [A,B]), iso_infix_op(N) =>
+    write('('), pw_opnd(A),
+    (   N == (',')
+    ->  write(', ')
+    ;   format(' ~q ', [N])
+    ),
+    pw_opnd(B), write(')').
+pw(T), compound(T) =>
+    compound_name_arguments(T, N, [A|As]),
+    format('~q(', [N]), pw(A), pw_args(As), write(')').
+
+iso_infix_op(N) :-
+    iso_op(_, Type, N),
+    op_kind(Type, infix),
+    !.
+
+pw_opnd(A), atom(A), A \== [] =>
+    format('(~q)', [A]).
+pw_opnd(A) =>
+    pw(A).
+
+pw_args([]) => true.
+pw_args([A|As]) =>
+    write(', '), pw(A), pw_args(As).
+
+pw_tail(T), T == [] =>
+    write(']').
+pw_tail(T), nonvar(T), T = [H|R] =>
+    write(', '), pw(H), pw_tail(R).
+pw_tail(T) =>
+    write('|'), pw(T), write(']').
+
+%   Module iso_ops only has the ISO operators.  Writing in this module
+%   writes terms using other operators in canonical form, such that
+%   systems that do not define these operators can read them.
+
+iso_op(1200, xfx, (:-)).
+iso_op(1200, xfx, (-->)).
+iso_op(1200, fx,  (:-)).
+iso_op(1200, fx,  (?-)).
+iso_op(1100, xfy, (;)).
+iso_op(1050, xfy, (->)).
+iso_op(1000, xfy, (',')).
+iso_op(900,  fy,  (\+)).
+iso_op(700,  xfx, Op) :-
+    memberchk(Op, [=,\=,==,\==,@<,@>,@=<,@>=,=..,is,=:=,=\=,<,>,=<,>=]).
+iso_op(500,  yfx, Op) :-
+    memberchk(Op, [+,-,/\,\/]).
+iso_op(400,  yfx, Op) :-
+    memberchk(Op, [*,/,//,rem,mod,<<,>>]).
+iso_op(200,  xfx, (**)).
+iso_op(200,  xfy, (^)).
+iso_op(200,  fy,  (-)).
+iso_op(200,  fy,  (\)).
+iso_op(200,  xfy, (:)).                 % not ISO, but all systems have it
+iso_op(1150, fx,  (dynamic)).           % idem
+iso_op(1150, fx,  (discontiguous)).
+iso_op(1150, fx,  (multifile)).
+
+iso_ops :-
+    forall(( current_op(P, T, N),
+             \+ iso_op(P, T, N),
+             op_kind(T, K),
+             \+ ( iso_op(_, T2, N), op_kind(T2, K) )
+           ),
+           op(0, T, iso_ops:N)).
+
+op_kind(T, prefix)  :- memberchk(T, [fx,fy]).
+op_kind(T, infix)   :- memberchk(T, [xfx,xfy,yfx]).
+op_kind(T, postfix) :- memberchk(T, [xf,yf]).
+
+:- initialization(iso_ops).
 
 read_source_file(File, Terms, Options) :-
     style_check(-singleton),
@@ -196,6 +307,7 @@ prefix(Prefix, Preds, TermIn, TermOut) :-
                                         % rewrite compounds
 t_prefix(Prefix, Preds, TermIn, TermOut, _, _) :-
     callable(TermIn),
+    TermIn \= _:_,                     % pi_head/2 needs a bound module
     pi_head(PI, TermIn),
     memberchk(PI, Preds),
     !,
