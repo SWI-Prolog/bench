@@ -100,6 +100,16 @@ get_performance_stats(GC, T):-
     statistics(cputime, T).
 :- endif.
 
+%   reset_stacks
+%
+%   Collect garbage and shrink the stacks before each program, so its
+%   GC behaviour does not depend on the stacks grown by the programs
+%   that ran before it.
+
+reset_stacks :-
+    garbage_collect,
+    trim_stacks.
+
 no_singletons :-
     style_check(-singleton).
 

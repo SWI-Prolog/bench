@@ -40,6 +40,9 @@ get_performance_stats(GC, T):-
     GC is TGC / 1000,
     T is TT / 1000.
 
+reset_stacks :-
+    garbage_collect.
+
 no_singletons :-
     set_prolog_flag(single_var_warnings, off).
 

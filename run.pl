@@ -192,6 +192,7 @@ report_time(S, Program, Time, GC, _) :-
 
 ntimes(M, N, T, GC):-
     top(M, Goal),
+    reset_stacks,
     get_performance_stats(GC0, T0),
     ntimes(Goal, N),
     get_performance_stats(GC1, T1),
