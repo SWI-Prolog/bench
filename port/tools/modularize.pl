@@ -142,26 +142,26 @@ my_portray_clause((:- discontiguous(Terms))) =>
     format(':- discontiguous((~q)).~n', [Terms]).
 my_portray_clause((:- multifile(Terms))) =>
     format(':- multifile((~q)).~n', [Terms]).
-my_portray_clause(Term), fact(Term) =>
+my_portray_clause(Term), directive(Term) =>
+    portray_clause(current_output, Term, [module(iso_ops)]).
+my_portray_clause(Term) =>
     \+ \+ ( numbervars(Term, 0, _, [singletons(true)]),
             pw(Term),
             format('.~n')
           ).
-my_portray_clause(Term) =>
-    portray_clause(current_output, Term, [module(iso_ops)]).
 
-fact((_:-_)) => fail.
-fact((_-->_)) => fail.
-fact((_=>_)) => fail.
-fact(_) => true.
+directive((:-_)) => true.
+directive(_) => false.
 
 %!  pw(+Term)
 %
-%   Portable writer for facts: only ISO infix operators are written
+%   Portable writer for clauses: only ISO infix operators are written
 %   as operators and these are always embraced, atom operands of
 %   operators are embraced and other terms are written canonically.
 %   The result can be read by any Prolog system, whatever operators
-%   it defines.
+%   it defines, and does not depend on how a system resolves a chain
+%   of operators of the same priority: XSB reads `X>>8 mod 7` as
+%   `X>>(8 mod 7)`.
 
 pw(T), T = '$VAR'(N), ( integer(N) ; N == '_' ) =>
     write_term(T, [numbervars(true)]).
