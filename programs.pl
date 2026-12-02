@@ -50,7 +50,7 @@ program(writer,		 7).
 program(rules,		 3).
 program(meta,		 10).
 program(chrlike,	 7).
-program(json,		 8).
+program(json,		 15).
 program(compiler,	 3).
 program(symbolic,	 20).
 program(datastruct,	 6).

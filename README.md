@@ -152,7 +152,7 @@ checksum and raises an exception if the result is wrong.
     graph search, naive reverse, n-queens, a type checker and a planner.
   - `chrlike.pl` contains the leq, primes and gcd CHR programs, compiled
     by hand to Prolog in the style of the CHR compiler output.
-  - `json.pl` parses a JSON document of 400 orders, computes a report,
+  - `json.pl` parses a JSON document of 300 orders, computes a report,
     normalises the document and writes both as indented JSON.
   - `compiler.pl` compiles programs in a small Pascal-like language
     (tokenizer, recursive descent parser, checker, code generation,

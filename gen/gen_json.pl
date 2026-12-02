@@ -2,7 +2,7 @@
 :- initialization(main, main).
 main :-
     current_prolog_flag(argv, [Out|More]),
-    ( More = [NA] -> atom_number(NA, N) ; N = 400 ),
+    ( More = [NA] -> atom_number(NA, N) ; N = 300 ),
     nb_setval(seed, 1234),
     findall(L, (doc_line(N, L0), split_line(L0, L)), Lines),
     setup_call_cleanup(open(Out, write, S),
