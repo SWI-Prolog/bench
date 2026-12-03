@@ -288,6 +288,17 @@ system(ciao,
               | run({Factor}).
               |}.
 
+system(eclipse,
+       'ECLiPSe',
+       path(eclipse),
+       Speedup,
+       [ '-L', iso, '-e', Goal ],
+       [],
+       "") :-
+    Factor is 1.0/Speedup,
+    format(string(Goal), '~q',
+           [(compile('port/run/eclipse.pl'), run(Factor), halt)]).
+
 bench_system(Options, System, CSVOut) :-
     option(cached(true), Options),
     csv_file(System, CSVOut, Options),
@@ -428,9 +439,15 @@ prolog_version(System, Version) :-
 
 system_version_argv('swipl-wasm',
                     ['../build.wasm/src/swipl.js', '--version']) :- !.
+system_version_argv(eclipse,
+                    ['-e', 'get_flag(version_as_list,L), writeln(L)']) :- !.
 system_version_argv(_,
                     ['--version']).
 
+version(Version) -->                    % ECLiPSe
+    "[", integer(Major), ", ", integer(Minor), ", ", integer(Patch), "]",
+    !,
+    { atomic_list_concat([Major,Minor,Patch], '.', Version) }.
 version(Version) -->
     string(_),
     integer(Major), ".", integer(Minor), ".", integer(Patch),

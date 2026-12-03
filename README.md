@@ -67,7 +67,7 @@ compare:system('swipl-here',
 ## Porting
 
 The  current version  runs on  SWI-Prolog, YAP,  SICStus Prolog,  Ciao
-lang, Scryer  Prolog and GNU-Prolog,  XSB and Trealla Prolog.   To get
+lang, Scryer Prolog, GNU-Prolog, XSB, Trealla Prolog and ECLiPSe.  To get
 the actual  list, run this command  to get the system  identifiers and
 their version.
 
