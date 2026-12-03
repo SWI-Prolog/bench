@@ -174,13 +174,6 @@ system('swipl-clang',
        ['-O', 'run.pl', '--csv', '--speedup', Speedup],
        [],
        "").
-system('swipl-clang-novmif',
-       'SWI-Prolog (-O,Clang-21,switch)',
-       '../build.clang-novmif/src/swipl',
-       Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
-       [],
-       "").
 system('swipl-no-O',
        'SWI-Prolog (PGO)',
        path(swipl),
