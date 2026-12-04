@@ -32,8 +32,7 @@
     POSSIBILITY OF SUCH DAMAGE.
 */
 
-:- module(compare,
-          []).
+:- module(compare, []).
 :- use_module(library(strings)).
 :- use_module(library(apply)).
 :- use_module(library(main)).
@@ -57,6 +56,12 @@
     system/7.
 
 /** <module> Compare multiple Prolog systems
+
+This must be run as
+
+    swipl compare.pl [option ...] system ...
+
+Use swipl compare.pl --help for supported options
 */
 
 :- initialization(main, main).
@@ -130,9 +135,21 @@ known_system(Options, System) :-
 known_system(_, System) :-
     existence_error(system, System).
 
+:- if(exists_source(local_systems)).
+:- use_module(local_systems).
+:- else.
+:- use_module(systems).
+:- endif.
 
 system(Sys) :-
-    clause(system(Sys, _Label, _Exe, _Speedup, _Argv, _Opts, _Input), _).
+    system(Sys, _Label, _Exe).
+
+system(Sys, Label, Exe) :-
+    clause(system(Sys, Label, Exe, _Speedup, _Argv, _Opts, _Input), Body),
+    (   \+ ground([Sys,Label,Exe])
+    ->  clause(Body, _)
+    ;   true
+    ).
 
 known_system(Sys) :-
     system(Sys),
@@ -141,156 +158,15 @@ known_system(Sys) :-
           fail).
 
 system_property(Sys, exe(Exe)) =>
-    clause(system(Sys, _Label, Exe, _Speedup, _Argv, _Opts, _Input), _).
+    system(Sys, _Label, Exe).
 system_property(Sys, label(Label)) =>
-    clause(system(Sys, Label, _Exe, _Speedup, _Argv, _Opts, _Input), _).
+    system(Sys, Label, _Exe).
 system_property(Sys, version(Version)) =>
     prolog_version(Sys, Version).
 system_property(Sys, vlabel(Label)) =>
     system_property(Sys, label(Label0)),
     prolog_version(Sys, Version),
     format(string(Label), '~w ~w', [Label0, Version]).
-
-%!  system(+Id, -Label, -Exe, +Speedup, -Argv, -Options, -Script) is det.
-
-system(swipl,
-       'SWI-Prolog (-O,PGO)',
-       path(swipl),
-       Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
-       [],
-       "").
-system('swipl-no-pgo',
-       'SWI-Prolog (-O,no PGO)',
-       '../build/src/swipl',
-       Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
-       [],
-       "").
-system('swipl-clang',
-       'SWI-Prolog (-O,Clang-21)',
-       '../build.clang/src/swipl',
-       Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
-       [],
-       "").
-system('swipl-no-O',
-       'SWI-Prolog (PGO)',
-       path(swipl),
-       Speedup,
-       ['run.pl', '--csv', '--speedup', Speedup],
-       [],
-       "").
-system('swipl-st',
-       'SWI-Prolog (no threads,-O,PGO)',
-       '../build.single-pgo/src/swipl',
-       Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
-       [],
-       "").
-system('swipl-wasm',
-       'SWI-Prolog (WASM,-O)',
-       path(node),
-       Speedup,
-       ['../build.wasm/src/swipl.js',
-        '-O', 'run.pl', '--csv', '--speedup', Speedup],
-       [],
-       "").
-system('swipl-win64',
-       'SWI-Prolog (Win64,-O,PGO)',
-       '../build.win64/src/swipl.exe',
-       Speedup,
-       [ '-O', 'run.pl', '--csv', '--speedup', Speedup],
-       [],
-       "").
-system(gprolog,
-       'GNU-Prolog',
-       path(gprolog),
-       Speedup,
-       ['--quiet', '--consult-file', 'port/run/gprolog.pl',
-        '--entry-goal', Goal, '--entry-goal', halt],
-       [],
-       "") :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q', [run(Factor)]).
-system(yap,
-       'YAP',
-       path(yap),
-       Speedup,
-       ['-l', 'run.pl', '-g', Goal],
-       [],
-       "") :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q', [(run(Factor,csv),halt)]).
-system(sicstus,
-       'SICStus Prolog',
-       path(sicstus),
-       Speedup,
-       ['-l', 'run.pl'],
-       [],
-       Script
-      ) :-
-    Factor is 1.0/Speedup,
-    Script = {|string(Factor)||
-              | run({Factor},csv).
-              | halt.
-              |}.
-system(scryer,
-       'Scryer Prolog',
-       path('scryer-prolog'),
-       Speedup,
-       ['port/run/scryer.pl', '-g', Goal, '-g', halt],
-       [],
-       ""
-      ) :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q', [run(Factor)]).
-system(xsb,
-       'XSB',
-       path('xsb'),
-       Speedup,
-       ['--nobanner', '--quietload', '--noprompt'],
-       [],
-       Script
-      ) :-
-    Factor is 1.0/Speedup,
-    Script = {|string(Factor)||
-              | add_lib_dir('port/programs/xsb').
-              | ['port/run/xsb'].
-              | run({Factor}).
-              |}.
-system(trealla,
-       'Trealla Prolog',
-       path(tpl),
-       Speedup,
-       [ '-g', Goal, '-l', 'include_all.pl' ],
-       [ cwd('port/programs/trealla') ],
-       "") :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q', [(run(Factor),halt)]).
-system(ciao,
-       'Ciao Prolog',
-       path(ciaosh),
-       Speedup,
-       [ '-q' ],
-       [ ],
-       Script) :-
-    Factor is 1.0/Speedup,
-    Script = {|string(Factor)||
-              | ['port/run/ciao.pl'].
-              | run({Factor}).
-              |}.
-
-system(eclipse,
-       'ECLiPSe',
-       path(eclipse),
-       Speedup,
-       [ '-L', iso, '-e', Goal ],
-       [],
-       "") :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q',
-           [(compile('port/run/eclipse.pl'), run(Factor), halt)]).
 
 bench_system(Options, System, CSVOut) :-
     option(cached(true), Options),

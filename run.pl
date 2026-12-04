@@ -180,7 +180,8 @@ run_program(Program, N, S, Format) :-
     ntimes(Program, N, Time, GC),
     !,
     assertz(result(Program, Time, GC)),
-    report_time(S, Program, Time, GC, Format).
+    report_time(S, Program, Time, GC, Format),
+    flush_output(S).
 
 report_time(S, Program, Time, GC, csv) :-
     !,
