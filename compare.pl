@@ -87,7 +87,7 @@ bench(Systems, Options) :-
     maplist(prepare_system(Options), Systems),
     maplist(bench_system(Options), Systems, CSVFiles),
     csv_file(all, CSVOut, Options),
-    csv_join(CSVOut, CSVFiles, Systems),
+    csv_join(CSVOut, CSVFiles, Options),
     option(output(OutFile), Options, 'bench.svg'),
     plot(CSVOut, Systems, OutFile, Options).
 
@@ -526,6 +526,8 @@ progress(Goal, Fmt, Args, Options) :-
     ;   print_message(error, progress_end(false)),
         fail
     ).
+progress(Goal, _Fmt, _Args, _Options) :-
+    call(Goal).
 
 		 /*******************************
 		 *            MESSAGES		*
