@@ -31,14 +31,19 @@ e.g.
 
     swipl run.pl --speedup=10
 
-To create a clustered histogram comparing multiple systems run e.g.
+To create a chart comparing multiple systems run e.g.
 
     swipl compare.pl --speedup=10 swi gprolog
 
 Any number of systems may be  specified.  Use `swipl compare.pl -l` to
 see the available  systems and the _Porting_ section  below for adding
-systems.  The  results are  saved into  `bench.svg`.  Use  the command
-below for other options.
+systems.  The  results are  saved into  `bench.svg`.  This chart shows
+for each program  the time of each system  relative to the first system
+on a log scale, followed by the  geometric mean of these ratios.  Ratios
+outside the range set by `--min` and `--max` (default 1/4 ... 8) are
+clipped and labelled with their value.  The  SVG is self-contained and
+can be uploaded to e.g. Discourse.  Use  the command below for other
+options.
 
     swipl compare.pl --help
 
