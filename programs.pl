@@ -56,7 +56,6 @@ program(symbolic,	 20).
 program(datastruct,	 6).
 
 program_condition(perfect,      unbounded).
-program_condition(queens_clpfd, not(yap)).      % clpfd is broken in YAP 6.5.0
 program_condition(pingpong,     tabling).
 program_condition(fib,          tabling).
 program_condition(fib,          unbounded).
