@@ -34,11 +34,18 @@
 
 :- dynamic(result/3).
 
+%   get_performance_stats(-GC, -T)
+%
+%   T is the CPU time excluding GC and   GC the time spent in GC and
+%   stack shifting, both in seconds.   We   do  not  use the time of
+%   statistics(garbage_collection, [_,_,Time]): YAP 8 reports it  in
+%   nanoseconds rather than the documented milliseconds.
+
 get_performance_stats(GC, T):-
-    statistics(garbage_collection, [_,_,TGC]),
-    statistics(cputime, [TT,_]),
-    GC is TGC / 1000,
-    T is TT / 1000.
+    statistics(cputime, [CPU,_]),
+    statistics(runtime, [RT,_]),
+    GC is (CPU-RT) / 1000,
+    T is RT / 1000.
 
 reset_stacks :-
     garbage_collect.

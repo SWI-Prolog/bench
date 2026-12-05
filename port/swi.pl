@@ -99,14 +99,21 @@ opt_help(det,         "Chain iterations deterministically instead of \c
 
 opt_meta(speedup, 'TIMES').
 
+%   get_performance_stats(-GC, -T)
+%
+%   T is the CPU time excluding GC  and   GC  the  time spent in GC, as
+%   compare.pl adds them.  The cputime includes the GC time.
+
 :- if(current_prolog_flag(wine_version, _)).
 get_performance_stats(GC, T):-
     statistics(gctime, GC),         % SWI-Prolog under Wine
-    statistics(process_cputime, T).
+    statistics(process_cputime, CPU),
+    T is CPU-GC.
 :- elif(statistics(gctime, _)).
 get_performance_stats(GC, T):-
     statistics(gctime, GC),         % SWI-Prolog
-    statistics(cputime, T).
+    statistics(cputime, CPU),
+    T is CPU-GC.
 :- endif.
 
 %   reset_stacks
