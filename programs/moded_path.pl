@@ -35,6 +35,8 @@ top :-
     abolish_all_tables,
     \+ \+ (path(a, e, T), ok_path(T)).
 
+enable_tabling.                         % so we can expand
+
 :- table
     path(_,_,lattice(or/3)),
     edge(_,_,lattice(or/3)).

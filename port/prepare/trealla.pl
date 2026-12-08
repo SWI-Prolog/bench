@@ -66,6 +66,17 @@ main(Argv) :-
     argv_options(Argv, _Pos, Options),
     prepare(Options).
 
+term_expansion(enable_tabling,
+               (:- use_module(library(tabling)))).
+term_expansion((:- use_module(library(clpfd))),
+               [ (:- use_module(library(clpz))),
+                 (:- op(700, xfx, in)),
+                 (:- op(700, xfx, my_ins)),
+                 (:- op(700, xfx, #=)),
+                 (:- op(700, xfx, #\=)),
+                 (:- op(450, xfx, ..))
+               ]).
+
 prepare(Options) :-
     verbose(Options),
     option(dir(Dir), Options, 'port/programs/trealla'),
@@ -74,10 +85,14 @@ prepare(Options) :-
     ->  delete_directory_contents(Dir)
     ;   true
     ),
-    modularize_files(Files,
-                     [ dir(Dir),
-                       has_program(false)
-                     ]),
+    context_module(M),
+    setup_call_cleanup(
+        '$set_source_module'(Old, M),
+        modularize_files(Files,
+                         [ dir(Dir),
+                           has_program(false)
+                         ]),
+        '$set_source_module'(Old)),
     generate_include_all(Dir).
 
 opt_type(dir,     dir,     directory).
@@ -152,7 +167,6 @@ include_file(Out, File) :-
 test_file(File) :-
     debug(port, "Testing whether Trealla Prolog can load ~q ...", [File]),
     file_prog(File, Prog),
-    Prog \== sieve,                     % too slow
     format(string(Goal), "'~w:top',halt", [Prog]),
     process_create(path('tpl'),
                    [ '-g', Goal, '-l', File ],

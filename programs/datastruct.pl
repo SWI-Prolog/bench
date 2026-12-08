@@ -37,7 +37,9 @@ top :-
     ).
 
 random(Max, S0, S, R) :-
-    S is (S0*1103515245 + 12345) /\ 2147483647,
+    % (S0*1103515245 + 12345) /\ 2147483647, keeping intermediate
+    % results below 2^47 for systems with 60-bit integers
+    S is ((((S0*16838) /\ 32767) << 16) + S0*20077 + 12345) /\ 2147483647,
     R is (S >> 8) mod Max.
 
 length_([], N, N).

@@ -130,6 +130,14 @@ system(gprolog,
        "") :-
     Factor is 1.0/Speedup,
     format(string(Goal), '~q', [run(Factor)]).
+system('gprolog-native',
+       'GNU-Prolog (native)',
+       path(sh),
+       Speedup,
+       ['port/run/gprolog-native.sh', Factor],
+       [],
+       "") :-
+    Factor is 1.0/Speedup.
 system(yap,
        'YAP',
        path(yap),
@@ -173,6 +181,7 @@ system(xsb,
     Factor is 1.0/Speedup,
     Script = {|string(Factor)||
               | add_lib_dir('port/programs/xsb').
+              | compile('port/run/xsb').
               | ['port/run/xsb'].
               | run({Factor}).
               |}.

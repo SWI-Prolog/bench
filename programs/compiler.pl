@@ -1307,7 +1307,7 @@ double_balance(>, =, <).
 double_balance(=, =, =).
 double_balance(<, >, =).
 
-expected(79528569).
+expected(533939612).
 
 % Programs
 
@@ -3422,7 +3422,7 @@ program_line(sort, 2, 'var n, seed, i, sum : int;').
 program_line(sort, 3, 'var data : array[120] of int;').
 program_line(sort, 4, 'function random(max : int) : int;').
 program_line(sort, 5, begin).
-program_line(sort, 6, '  seed := (seed * 1103515245 + 12345) mod 2147483648;').
+program_line(sort, 6, '  seed := ((seed * 16838 mod 32768) * 65536 + seed * 20077 + 12345) mod 2147483648;').
 program_line(sort, 7, '  return (seed div 256) mod max').
 program_line(sort, 8, 'end;').
 program_line(sort, 9, 'procedure swap(i, j : int);').

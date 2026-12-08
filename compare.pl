@@ -84,18 +84,86 @@ bench([], Options) :-
 bench([], _Options) :-
     !,
     argv_usage(debug).
-bench(Systems, Options) :-
-    maplist(known_system(Options), Systems),
-    maplist(prepare_system(Options), Systems),
-    maplist(bench_system(Options), Systems, CSVFiles),
-    csv_file(all, CSVOut, Options),
-    csv_join(CSVOut, CSVFiles, Options),
-    option(output(OutFile), Options, 'bench.svg'),
-    plot(CSVOut, Systems, OutFile, Options).
+bench(Args, Options) :-
+    maplist(system_spec(Options), Args, Specs),
+    maplist(known_system(Options), Specs),
+    maplist(plan_job(Options), Specs, Jobs),
+    maplist(prepare_system(Options), Jobs),
+    bench_systems(Jobs, Options),
+    data_file('all.csv', CSVOut, Options),
+    csv_join(CSVOut, Jobs, Options),
+    (   Jobs = [_,_|_]
+    ->  option(output(OutFile), Options, 'bench.svg'),
+        plot(CSVOut, OutFile, Options)
+    ;   Jobs = [job(_,_,CSVFile,_)],
+        print_message(informational, bench_no_chart(CSVFile))
+    ).
+
+%!  system_spec(+Options, +Arg, -Spec) is det.
+%
+%   Spec is spec(System, Speedup, Explicit).  Arg is either a system or
+%   `System@Speedup`.  Without `@Speedup`, use the `speedup` option.
+%   Explicit is `true` if either of these is given.
+
+system_spec(_Options, Arg, spec(System, Speedup, true)) :-
+    sub_atom(Arg, B, _, A, @),
+    !,
+    sub_atom(Arg, 0, B, _, System),
+    sub_atom(Arg, _, A, 0, SpeedupA),
+    (   atom_number(SpeedupA, Speedup),
+        Speedup > 0
+    ->  true
+    ;   type_error(speedup, SpeedupA)
+    ).
+system_spec(Options, System, spec(System, Speedup, true)) :-
+    option(speedup(Speedup), Options),
+    !.
+system_spec(_Options, System, spec(System, 1, false)).
+
+%!  plan_job(+Options, +Spec, -Job) is det.
+%
+%   Decide how to get the results for System.  Job is
+%   job(System, Speedup, CSVFile, Cached).  If we may use the cache and
+%   there are results, use those with the smallest speedup, i.e., the
+%   most accurate ones.  If a speedup was given explicitly, use the
+%   results for this speedup or else the most accurate ones if these
+%   are at least as accurate as requested.  Otherwise run the system at
+%   the requested speedup.
+
+plan_job(Options, spec(System, Speedup, true),
+         job(System, Speedup, CSVFile, true)) :-
+    use_cache(Options),
+    csv_file(System, Speedup, CSVFile, Options),
+    exists_file(CSVFile),
+    !.
+plan_job(Options, spec(System, Requested, Explicit),
+         job(System, Speedup, CSVFile, true)) :-
+    use_cache(Options),
+    cached_results(System, Speedup, CSVFile, Options),
+    (   Explicit == true
+    ->  Speedup =< Requested
+    ;   true
+    ),
+    !.
+plan_job(Options, spec(System, Speedup, _),
+         job(System, Speedup, CSVFile, false)) :-
+    csv_file(System, Speedup, CSVFile, Options).
+
+cached_results(System, Speedup, CSVFile, Options) :-
+    option(data_dir(Dir), Options, data),
+    exists_directory(Dir),
+    directory_files(Dir, Files),
+    aggregate_all(min(S, F),
+                  ( member(F, Files),
+                    file_name_extension(Base, csv, F),
+                    file_base_system(Base, System, S)
+                  ),
+                  min(Speedup, File)),
+    directory_file_path(Dir, File, CSVFile).
 
 opt_type(speedup,          speedup,          number).
 opt_type(s,                speedup,          number).
-opt_type(cached,           cached,           boolean).
+opt_type(renew,            renew,            boolean).
 opt_type(all,              all,              boolean).
 opt_type(verbose,          verbose,          boolean).
 opt_type(v,                verbose,          boolean).
@@ -110,9 +178,13 @@ opt_type(output,           output,           file(write)).
 opt_type(o,                output,           file(write)).
 opt_type(tmp,              data_dir,         directory).
 opt_type(prepare,          prepare,          boolean).
+opt_type(bestof,           bestof,           nonneg).
+opt_type(n,                bestof,           nonneg).
+opt_type(cpu,              cpu,              nonneg).
 
-opt_help(speedup,          "Run benchmarks N times faster").
-opt_help(cached,           "Use cached CSV file if it exists").
+opt_help(speedup,          "Run benchmarks N times faster.  Use \c
+                            system@N for a single system").
+opt_help(renew,            "Rerun systems for which there are cached results").
 opt_help(all,              "Benchmark all known systems").
 opt_help(min,              "Smallest ratio shown (default 0.25)").
 opt_help(max,              "Largest ratio shown (default 8)").
@@ -123,24 +195,31 @@ opt_help(list,             "List supported Prolog systems").
 opt_help(output,           "File for (SVG) final chart (default `bench.svg`)").
 opt_help(data_dir,         "Directory for intermediate files (default `data`)").
 opt_help(prepare,          "Force rebuilding prepared programs").
-opt_help(help(usage),      " [option ...] [system ...]").
+opt_help(bestof,           "Run N rounds and use the fastest time of \c
+                            each program (default 5)").
+opt_help(cpu,              "Pin the benchmark processes to CPU (Linux, \c
+                            uses taskset)").
+opt_help(help(usage),      " [option ...] [system[@speedup] ...]").
 opt_help(help(footer),
          "The chart shows the time of each system relative to the first \c
-          system on a log scale").
+          system on a log scale.  Results obtained with different \c
+          speedups are scaled to speedup 1 using the iteration counts \c
+          from programs.pl").
 
 opt_meta(speedup, 'SPEEDUP').
 opt_meta(min, 'RATIO').
 opt_meta(max, 'RATIO').
+opt_meta(bestof, 'N').
+opt_meta(cpu, 'CPU').
 
-known_system(_Options, System) :-
+known_system(_Options, spec(System, _, _)) :-
     system(System),
     !.
-known_system(Options, System) :-
-    option(cached(true), Options),
-    csv_file(System, CSVOut, Options),
-    exists_file(CSVOut),
+known_system(Options, spec(System, _, _)) :-
+    use_cache(Options),
+    cached_results(System, _, _, Options),
     !.
-known_system(_, System) :-
+known_system(_, spec(System, _, _)) :-
     existence_error(system, System).
 
 :- if(exists_source(local_systems)).
@@ -176,22 +255,96 @@ system_property(Sys, vlabel(Label)) =>
     prolog_version(Sys, Version),
     format(string(Label), '~w ~w', [Label0, Version]).
 
-bench_system(Options, System, CSVOut) :-
-    option(cached(true), Options),
-    csv_file(System, CSVOut, Options),
-    exists_file(CSVOut),
+%!  bench_systems(+Systems, -CSVFiles, +Options) is det.
+%
+%   Run the benchmarks for all Systems,   creating a CSV file for each
+%   system.  Using `bestof(N)`, the  systems   are  run N times.  The
+%   rounds are interleaved over the systems   to  reduce the impact of
+%   changing machine conditions.  The  final  CSV   file  holds  for each
+%   program the run with the lowest time+gc.
+
+bench_systems(Jobs, Options) :-
+    forall(member(job(System, Speedup, CSVFile, true), Jobs),
+           progress("Using cached results from ~w for \"~w\" (speedup ~w)",
+                    [CSVFile, System, Speedup], Options)),
+    exclude(cached_job, Jobs, ToRun),
+    option(bestof(N0), Options, 5),
+    N is max(1, N0),
+    forall(between(1, N, Round),
+           forall(member(Job, ToRun),
+                  bench_round(Options, Job, Round, N))),
+    (   N > 1
+    ->  forall(member(job(_,_,CSVOut,_), ToRun),
+               best_of(CSVOut, N))
+    ;   true
+    ).
+
+cached_job(job(_System, _Speedup, _CSVFile, Cached)) :-
+    Cached == true.
+
+%!  use_cache(+Options) is semidet.
+%
+%   True when we may use the CSV file of an earlier run.  This is the
+%   default, unless `--renew` or `--prepare` is given.
+
+use_cache(Options) :-
+    \+ option(renew(true), Options),
+    \+ option(prepare(true), Options).
+
+bench_round(Options, job(System, Speedup, CSVOut, _), _, 1) :-
     !,
-    progress("Using cached results from ~w for \"~w\"",
-             [CSVOut, System], Options).
-bench_system(Options, System, CSVOut) :-
-    csv_file(System, CSVOut, Options),
-    progress(bench_system_(Options, System, CSVOut),
-             "Running benchmarks for \"~w\"", [System],
+    progress(bench_system_(Options, System, Speedup, CSVOut),
+             "Running benchmarks for \"~w\" (speedup ~w)",
+             [System, Speedup],
+             Options).
+bench_round(Options, job(System, Speedup, CSVOut, _), Round, N) :-
+    round_file(CSVOut, Round, RoundFile),
+    progress(bench_system_(Options, System, Speedup, RoundFile),
+             "Running benchmarks for \"~w\" (speedup ~w, round ~w of ~w)",
+             [System, Speedup, Round, N],
              Options).
 
-bench_system_(Options, System, CSVOut) :-
-    option(speedup(Speedup), Options, 1),
-    system(System, _Label, Exe, Speedup, Argv, CreateOpts, Script),
+round_file(CSVOut, Round, RoundFile) :-
+    file_name_extension(Base, Ext, CSVOut),
+    format(atom(RoundFile), '~w-round~w.~w', [Base, Round, Ext]).
+
+%!  best_of(+CSVOut, +N) is det.
+%
+%   Combine the N round files into   CSVOut,  using the fastest run of
+%   each program.  Programs keep the order of the first round.
+
+best_of(CSVOut, N) :-
+    numlist(1, N, Rounds),
+    maplist(round_file(CSVOut), Rounds, RoundFiles),
+    maplist(read_round, RoundFiles, [[Hdr|Rows1]|RoundRows]),
+    maplist(best_row(RoundRows), Rows1, Best),
+    csv_write_file(CSVOut, [Hdr|Best]),
+    maplist(delete_file, RoundFiles).
+
+read_round(File, Rows) :-
+    csv_read_file(File, Rows, [convert(true)]).
+
+best_row(RoundRows, Row0, Best) :-
+    Row0 = row(Program, _, _),
+    findall(Row,
+            ( member(Rows, RoundRows),
+              memberchk(row(Program, T, GC), Rows),
+              Row = row(Program, T, GC)
+            ),
+            Rows),
+    foldl(faster, Rows, Row0, Best).
+
+faster(Row, Best0, Best) :-
+    Row = row(_, T, GC),
+    Best0 = row(_, T0, GC0),
+    (   T+GC < T0+GC0
+    ->  Best = Row
+    ;   Best = Best0
+    ).
+
+bench_system_(Options, System, Speedup, CSVOut) :-
+    system(System, _Label, Exe0, Speedup, Argv0, CreateOpts, Script),
+    pin_cpu(Exe0, Argv0, Exe, Argv, Options),
     (   Script == ""
     ->  Stdin = std
     ;   Stdin = pipe(In)
@@ -211,7 +364,7 @@ bench_system_(Options, System, CSVOut) :-
     ->  true
     ;   thread_create(call_cleanup(write(In, Script), close(In)), TID1)
     ),
-    thread_create(to_file(CSVOut, Out), TID2),
+    thread_create(to_file(System, CSVOut, Out), TID2),
     (   nonvar(Error)
     ->  call_cleanup(
             read_string(Error, _, ErrorString),
@@ -226,25 +379,50 @@ bench_system_(Options, System, CSVOut) :-
     thread_join(TID2),
     report_failure(Status, System, ErrorString).
 
-to_file(File, Stream) :-
+%!  pin_cpu(+Exe0, +Argv0, -Exe, -Argv, +Options) is det.
+%
+%   If the option cpu(CPU) is given, run Exe0 using `taskset -c CPU`.
+
+pin_cpu(Exe0, Argv0, path(taskset), ['-c', CPU, Exe|Argv0], Options) :-
+    option(cpu(CPU), Options),
+    !,
+    absolute_file_name(Exe0, Exe, [access(execute)]).
+pin_cpu(Exe, Argv, Exe, Argv, _).
+
+%!  to_file(+System, +File, +Stream) is det.
+%
+%   Copy the CSV output of System from Stream   to File.  Other output,
+%   such as error messages or XSB's `yes`, is printed as a warning,
+%   such that File only holds valid result rows.
+
+to_file(System, File, Stream) :-
     call_cleanup(
         setup_call_cleanup(
             open(File, write, Out),
-            copy_lines(Stream, Out),
+            copy_lines(System, Stream, Out),
             close(Out)),
         close(Stream)).
 
-copy_lines(In, Out) :-
+copy_lines(System, In, Out) :-
     read_line_to_string(In, Line),
     (   Line == end_of_file
     ->  true
-    ;   mask_line(Line)
-    ->  copy_lines(In, Out)
-    ;   format(Out, '~s~n', [Line]),
-        copy_lines(In, Out)
+    ;   (   csv_line(Line)
+        ->  format(Out, '~s~n', [Line])
+        ;   Line == "yes"               % XSB cannot suppress this
+        ->  true
+        ;   print_message(warning, bench_output(System, Line))
+        ),
+        copy_lines(System, In, Out)
     ).
 
-mask_line("yes").                       % XSB cannot suppress this
+csv_line("program,time,gc") :-
+    !.
+csv_line(Line) :-
+    split_string(Line, ",", "", [Program, Time, GC]),
+    Program \== "",
+    number_string(_, Time),
+    number_string(_, GC).
 
 report_failure(exit(0), _, _) :-
     !.
@@ -252,12 +430,14 @@ report_failure(Status, System, ErrorString) :-
     print_message(error, bench_failed(System, Status, ErrorString)),
     fail.
 
-csv_file(System, File, Options) :-
+csv_file(System, Speedup, File, Options) :-
+    format(atom(CSVFile), '~w-~w.csv', [System, Speedup]),
+    data_file(CSVFile, File, Options).
+
+data_file(Name, File, Options) :-
     option(data_dir(Dir), Options, 'data'),
     ensure_directory(Dir),
-    option(speedup(Speedup), Options, 1),
-    format(atom(CSVFile), '~w-~w.csv', [System, Speedup]),
-    directory_file_path(Dir, CSVFile, File).
+    directory_file_path(Dir, Name, File).
 
 
 		 /*******************************
@@ -316,6 +496,8 @@ prolog_version(System, Version) :-
 
 system_version_argv('swipl-wasm',
                     ['../build.wasm/src/swipl.js', '--version']) :- !.
+system_version_argv('gprolog-native',
+                    ['-c', 'gplc --version']) :- !.
 system_version_argv(eclipse,
                     ['-e', 'get_flag(version_as_list,L), writeln(L)']) :- !.
 system_version_argv(_,
@@ -343,12 +525,12 @@ version(Version) -->
 		 *            PREPARE		*
 		 *******************************/
 
-prepare_system(Options, System) :-
-    option(cached(true), Options),
-    csv_file(System, CSVOut, Options),
-    exists_file(CSVOut),
-    !.
-prepare_system(Options, System) :-
+prepare_system(_Options, job(_System, _Speedup, _CSVFile, true)) :-
+    !.                                  % using cached results
+prepare_system(Options, job(System, _Speedup, _CSVFile, false)) :-
+    prepare_system_(Options, System).
+
+prepare_system_(Options, System) :-
     directory_file_path('port/programs', System, Dir),
     directory_file_path(Dir, 'include_all.pl', InclFile),
     exists_file(InclFile),
@@ -358,13 +540,13 @@ prepare_system(Options, System) :-
     ;   progress("Using existing prepared files for \"~w\"", System, Options),
         !
     ).
-prepare_system(Options, System) :-
+prepare_system_(Options, System) :-
     exists_source(port/prepare/System),
     !,
     use_module(port/prepare/System, []),
     progress(System:prepare(Options),
              "Preparing scripts for \"~w\"", System, Options).
-prepare_system(_, _).
+prepare_system_(_, _).
 
 
 
@@ -372,60 +554,95 @@ prepare_system(_, _).
 		 *            JOIN CSV		*
 		 *******************************/
 
-csv_join(Out, Files, Options) :-
-    progress(csv_join(Out, Files),
+csv_join(Out, Jobs, Options) :-
+    progress(csv_join(Out, Jobs),
              "Joining CSV data into file \"~w\"", [Out],
              Options).
 
-csv_join(Out, Files) :-
-    maplist(system, Files, Systems),
-    maplist(csv_read_file, Files, Data),
-    pairs_keys_values(Pairs, Systems, Data),
-    findall(P, distinct(P, program(Data, P)), Programs),
-    maplist(make_row(Systems, Pairs), Programs, Rows),
-    maplist(system_label, Systems, Labels),
+%!  csv_join(+Out, +Jobs) is det.
+%
+%   Join the results of Jobs into Out.  Times are scaled to speedup 1,
+%   such that results obtained with different speedups can be combined.
+
+csv_join(Out, Jobs) :-
+    maplist(job_times, Jobs, Data),
+    findall(P, distinct(P, (member(D, Data), member(P-_, D))), Programs),
+    maplist(make_row(Data), Programs, Rows),
+    maplist(job_label, Jobs, Labels),
     add_average(Rows, AvgRow),
     Hdr =.. [row, program | Labels],
     append([[Hdr], Rows, [AvgRow]], AllRows),
     csv_write_file(Out, AllRows, [separator(0'|)]).
 
-
-system(File, System) :-
-    file_base_name(File, Plain),
-    file_name_extension(Base, _, Plain),
-    file_base_system(Base, System).
-
-%!  file_base_system(+Base, -System) is det.
+%!  job_times(+Job, -Times:list(pair)) is det.
 %
-%   Remove possible `-<speedup>` from Base to get the system.
+%   Times is a list Program-Time,  where  Time   is  the  time + GC time,
+%   scaled to speedup 1.
 
-file_base_system(Base, System) :-
+job_times(job(_System, Speedup, CSVFile, _), Times) :-
+    csv_read_file(CSVFile, Rows, [convert(true), match_arity(false)]),
+    findall(P-T,
+            ( member(row(P, UTime, GC), Rows),
+              number(UTime),
+              iteration_scale(P, Speedup, Scale),
+              T is (UTime+GC)*Scale
+            ),
+            Times).
+
+%!  iteration_scale(+Program, +Speedup, -Scale) is det.
+%
+%   Running at Speedup, the drivers run Program max(1,round(N0/Speedup))
+%   times, where N0 is the iteration count from programs.pl.  Scale
+%   converts the time to that of N0 iterations.
+
+iteration_scale(_, Speedup, Scale), Speedup =:= 1 =>
+    Scale = 1.
+iteration_scale(Program, Speedup, Scale), program_iterations(Program, N0) =>
+    N is max(1, round(N0*(1.0/Speedup))),
+    Scale is N0/N.
+iteration_scale(_, Speedup, Scale) =>
+    Scale = Speedup.
+
+:- table program_iterations/2.
+
+program_iterations(Program, N0) :-
+    module_property(compare, file(Me)),
+    file_directory_name(Me, Dir),
+    directory_file_path(Dir, 'programs.pl', File),
+    read_file_to_terms(File, Terms, []),
+    member(program(Program, N0), Terms).
+
+%!  file_base_system(+Base, ?System, -Speedup) is semidet.
+%
+%   True when Base is the base name of the CSV file of System, i.e.,
+%   `System-Speedup`.
+
+file_base_system(Base, System, Speedup) :-
     sub_atom(Base, B, _, A, -),
     sub_atom(Base, _, A, 0, Suffix),
-    atom_number(Suffix, _),
+    atom_number(Suffix, Speedup),
     !,
     sub_atom(Base, 0, B, _, System).
-file_base_system(System, System).
 
-
-program(Data, P) :-
-    member(System, Data),
-    member(row(P, _, _), System),
-    P \== program.
+job_label(job(System, Speedup, _, _), Label) :-
+    system_label(System, Label0),
+    (   Speedup =:= 1
+    ->  Label = Label0
+    ;   format(atom(Label), '~w (speedup ~w)', [Label0, Speedup])
+    ).
 
 system_label(System, Label) :-
     system_property(System, vlabel(Label)),
     !.
 system_label(System, System).
 
-make_row(Systems, Pairs, Program, Row) :-
-    maplist(system_time(Program, Pairs), Systems, SysTimes),
-    Row =.. [row, Program | SysTimes].
+make_row(Data, Program, Row) :-
+    maplist(program_time(Program), Data, Times),
+    Row =.. [row, Program | Times].
 
-system_time(Program, Pairs, System, Time) :-
-    memberchk(System-Data, Pairs),
-    (   memberchk(row(Program, UTime, GC), Data)
-    ->  Time is UTime+GC
+program_time(Program, Times, Time) :-
+    (   memberchk(Program-Time0, Times)
+    ->  Time = Time0
     ;   Time = (-)
     ).
 
@@ -453,7 +670,7 @@ avg(_, _, _, []).
 		 *             PLOT		*
 		 *******************************/
 
-%!  plot(+CSVFile, +Systems, +SVGFile, +Options) is det.
+%!  plot(+CSVFile, +SVGFile, +Options) is det.
 %
 %   Write an SVG chart that shows,  for each benchmark program, the time
 %   of each system relative to the first  system (the baseline) on a log2
@@ -462,12 +679,12 @@ avg(_, _, _, []).
 %   SVG only uses `<rect>`, `<line>`, `<text>` and `<title>` such that it passes
 %   the sanitizers of e.g., Discourse.
 
-plot(Input, Systems, Output, Options) :-
-    progress(plot_(Input, Systems, Output, Options),
+plot(Input, Output, Options) :-
+    progress(plot_(Input, Output, Options),
              ['Generating chart (', url(Output), ')'], -,
              Options).
 
-plot_(Input, _Systems, Output, Options) :-
+plot_(Input, Output, Options) :-
     csv_read_file(Input, [Hdr|Rows0],
                   [separator(0'|), convert(true), match_arity(false)]),
     Hdr =.. [_, _, BaseLabel | Labels],
@@ -617,13 +834,14 @@ svg(Out, Scale, BaseLabel, Labels, Rows, GMeans) :-
     legend(Out, LegendLines, LegendY),
     Bottom is MeanY + RowH,
     grid(Out, Layout, AxisY, Bottom),
-    foldl(program_row(Out, Layout), Rows, Top, _),
+    foldl(program_row(Out, Layout, BaseLabel-Labels), Rows, Top, _),
     SepY is MeanY - 6,
     XEnd is X0 + PW,
     format(Out, '<line x1="10" x2="~w" y1="~w" y2="~w" stroke="#999999"/>~n',
            [XEnd, SepY, SepY]),
     gmean_cells(GMeans, GCells),
-    program_row(Out, Layout, row('geo. mean', -, GCells), MeanY, _),
+    program_row(Out, Layout, BaseLabel-Labels,
+                row('geo. mean', -, GCells), MeanY, _),
     format(Out, '</svg>~n', []).
 
 gmean_cells([], []).
@@ -705,7 +923,8 @@ tick_label(L2, Text) :-
     V is 2**(-L2),
     format(atom(Text), '1/~w', [V]).
 
-program_row(Out, Layout, row(Program, Base, Cells), Y, Y1) :-
+program_row(Out, Layout, BaseLabel-Labels, row(Program, Base, Cells),
+            Y, Y1) :-
     Layout = layout(_, X0, _, RowH),
     gutter(G),
     Y1 is Y+RowH,
@@ -716,26 +935,29 @@ program_row(Out, Layout, row(Program, Base, Cells), Y, Y1) :-
                  dominant-baseline="middle">~w</text>~n',
            [NX, NY, PText]),
     colors(Colors),
-    foldl(bar(Out, Layout, Program, Base, Colors, Y), Cells, 1, _).
+    length(Labels, NSys),
+    numlist(1, NSys, Is),
+    maplist(cluster_title(Program, BaseLabel-Base, Labels, Cells),
+            Is, Titles),
+    foldl(bar(Out, Layout, Colors, NSys, Y), Cells, Titles, 1, _).
 
-bar(Out, Layout, Program, Base, Colors, Y, Cell, I, I1) :-
+bar(Out, Layout, Colors, NSys, Y, Cell, Title, I, I1) :-
     I1 is I+1,
     Layout = layout(scale(Lo,Hi), _, Bar, _),
     BY is Y + (I-1)*(Bar+1),
     TY is BY + Bar/2,
     FontSize is Bar+3,
     x(Layout, 0, X1),
-    (   Cell = r(Ratio, Time)
+    (   Cell = r(Ratio, _Time)
     ->  nth1(I, Colors, Color),
         L2 is log(Ratio)/log(2),
         x(Layout, L2, X2),
         XA is min(X1, X2),
         W is max(1, abs(X2-X1)),
         ratio_text(Ratio, RText),
-        bar_title(Program, RText, Time, Base, Title),
         format(Out, '<rect x="~1f" y="~w" width="~1f" height="~w" \c
-                     fill="~w"><title>~w</title></rect>~n',
-               [XA, BY, W, Bar, Color, Title]),
+                     fill="~w"/>~n',
+               [XA, BY, W, Bar, Color]),
         (   L2 > Hi
         ->  LX is X2+3,
             format(Out, '<text x="~1f" y="~1f" font-size="~w" \c
@@ -753,21 +975,84 @@ bar(Out, Layout, Program, Base, Colors, Y, Cell, I, I1) :-
         format(Out, '<text x="~1f" y="~1f" font-size="~w" fill="#999999" \c
                      dominant-baseline="middle">n/a</text>~n',
                [LX, TY, FontSize])
-    ).
+    ),
+    (   I == NSys
+    ->  Layout = layout(_, _, _, RowH),
+        BottomY is Y+RowH
+    ;   BottomY is BY+Bar+1
+    ),
+    hover_slot(Out, Layout, BY, BottomY, Title).
+
+%!  hover_slot(+Out, +Layout, +Y, +BottomY, +Title) is det.
+%
+%   Emit an invisible rectangle that carries the tooltip.  It covers
+%   the slot of a bar from the program name to the right gutter, as
+%   thin bars are otherwise hard to hover.  The slot of the last system
+%   of a row also covers the space between the rows.
+
+hover_slot(Out, Layout, Y, BottomY, Title) :-
+    Layout = layout(_, X0, _, _),
+    gutter(G),
+    plot_width(PW),
+    X = 10,
+    W is X0+PW+G-X,
+    H is BottomY-Y,
+    format(Out, '<rect x="~w" y="~w" width="~w" height="~w" \c
+                 fill="#ffffff" fill-opacity="0"><title>~w</title></rect>~n',
+           [X, Y, W, H, Title]).
 
 ratio_text(Ratio, Text) :-
     (   Ratio >= 10
-    ->  format(atom(Text), '~0f×', [Ratio])
-    ;   Ratio >= 1
     ->  format(atom(Text), '~1f×', [Ratio])
     ;   format(atom(Text), '~2f×', [Ratio])
     ).
 
-bar_title(Program, RText, Time, Base, Title) :-
+%!  cluster_title(+Program, +BaseLabel-BaseTime, +Labels, +Cells, +I,
+%!                -Title) is det.
+%
+%   Tooltip text for the I-th bar of a  program: the program, the time
+%   of the baseline system and the result   of  all other systems
+%   relative to the baseline.  The   I-th  system is marked.
+%   BaseTime and the times in Cells are `-` for the geometric mean row.
+
+cluster_title(Program, BaseLabel-Base, Labels, Cells, I, Title) :-
+    with_output_to(
+        string(Title0),
+        ( format('~w~n   ~w: ', [Program, BaseLabel]),
+          (   number(Base)
+          ->  format('~3f sec (base)', [Base])
+          ;   format('base', [])
+          ),
+          forall(nth1(J, Labels, Label),
+                 ( nth1(J, Cells, Cell),
+                   (   J == I
+                   ->  Mark = '▶ '
+                   ;   Mark = '   '
+                   ),
+                   cell_text(Cell, Text),
+                   format('~n~w~w: ~w', [Mark, Label, Text])
+                 ))
+        )),
+    xml_text(Title0, Title).
+
+cell_text(r(Ratio, Time), Text) =>
+    speed_text(Ratio, Speed),
     (   number(Time)
-    ->  format(atom(Title), '~w: ~w (~3f sec vs ~3f sec)',
-               [Program, RText, Time, Base])
-    ;   format(atom(Title), '~w: ~w', [Program, RText])
+    ->  format(atom(Text), '~w (~3f sec)', [Speed, Time])
+    ;   Text = Speed
+    ).
+cell_text(-, Text) =>
+    Text = 'n/a'.
+
+speed_text(Ratio, Text) :-
+    (   Ratio =:= 1
+    ->  Text = 'as fast'
+    ;   Ratio > 1
+    ->  ratio_text(Ratio, RText),
+        format(atom(Text), '~w slower', [RText])
+    ;   Inv is 1/Ratio,
+        ratio_text(Inv, RText),
+        format(atom(Text), '~w faster', [RText])
     ).
 
 xml_text(Atom, Text) :-
@@ -810,6 +1095,11 @@ prolog:message(bench_failed(System, Status, ErrorString)) -->
     [ 'Benchmark run for "~w" failed with ~p:'-[System, Status], nl,
       '~w'-[ErrorString]
     ].
+prolog:message(bench_output(System, Line)) -->
+    [ '~w: ~s'-[System, Line] ].
+prolog:message(bench_no_chart(CSVFile)) -->
+    [ 'No chart: comparing needs at least two systems.  Results are \c
+       in ~w'-[CSVFile] ].
 prolog:message(bench_implausible(Program, System, Time)) -->
     [ 'Ignoring implausible time ~w sec for ~w on ~w'-[Time, Program, System] ].
 prolog:message(progress_start(List, -)) -->

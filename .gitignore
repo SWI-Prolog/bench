@@ -7,3 +7,4 @@ port/programs/*
 *.qlf
 extra.pl
 local_systems.pl
+port/run/gprolog-native

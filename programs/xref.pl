@@ -3208,7 +3208,7 @@ src(prolog_source, (src_files([_|A], B, C) --> src_files(A, B, C))).
 src(prolog_source, special(('.'))).
 src(prolog_source, special(..)).
 src(prolog_source, (dir_file_path(A, B, C) :- ((sub_atom(A, _, _, 0, (/)) -> atom_concat(A, B, C)) ; (atom_concat(A, (/), D), atom_concat(D, B, C))))).
-src(prolog_source, (valid_term_position(A, B) :- valid_term_position(0, 9223372036854775807, A, B))).
+src(prolog_source, (valid_term_position(A, B) :- valid_term_position(0, 2147483647, A, B))).
 src(prolog_source, =>((valid_term_position(A, B, _, C), (var(C), (A =< B))), true)).
 src(prolog_source, =>((valid_term_position(A, B, C, (D - E)), (var(C), valid_term_position_from_to(A, B, D, E))), true)).
 src(prolog_source, =>((valid_term_position(A, B, C, (D - E)), (atom(C), valid_term_position_from_to(A, B, D, E))), true)).

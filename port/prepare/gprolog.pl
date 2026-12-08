@@ -87,8 +87,21 @@ write_include(Out, OkFiles) :-
     format(Out, '~s',
            {|string||
             :- discontiguous(has_program/1).
+            :- discontiguous(run_top/1).
            |}),
-    maplist(include_file(Out), OkFiles).
+    maplist(include_file(Out), OkFiles),
+    format(Out, '~n', []),
+    maplist(run_top_clause(Out), OkFiles).
+
+%   GNU Prolog runs a goal called through call/1 from the driver's
+%   negation several times slower than a direct call, so we generate
+%   run_top/1 to call top/0 of each program directly.
+
+run_top_clause(Out, File) :-
+    file_base_name(File, Base),
+    file_name_extension(Prog, _, Base),
+    atom_concat(Prog, ':top', Top),
+    format(Out, '~q.~n', [(run_top(Prog) :- Top)]).
 
 include_file(Out, File) :-
     file_base_name(File, RelFile),

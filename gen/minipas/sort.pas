@@ -3,7 +3,7 @@ var n, seed, i, sum : int;
 var data : array[120] of int;
 function random(max : int) : int;
 begin
-  seed := (seed * 1103515245 + 12345) mod 2147483648;
+  seed := ((seed * 16838 mod 32768) * 65536 + seed * 20077 + 12345) mod 2147483648;
   return (seed div 256) mod max
 end;
 procedure swap(i, j : int);

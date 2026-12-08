@@ -30,17 +30,13 @@ run_program(Program, N, S, Format) :-
     report_time(S, Program, Time, GC, Format).
 
 ntimes(M, N, T, GC):-
-    top(M, Goal),
     get_performance_stats(GC0, T0),
-    ntimes(Goal, N),
+    ntimes(M, N),
     get_performance_stats(GC1, T1),
-    ntimes(dummy, N),
+    ntimes('$dummy', N),
     get_performance_stats(GC2, T2),
     T  is (T1-T0) - (T2-T1),
     GC is (GC1-GC0) - (GC2-GC1).
-
-top(M, Goal) :-
-    atom_concat(M, ':top', Goal).
 
 ntimes(_, N) :- N=:=0, !.
 ntimes(M, N) :- not_not_top(M), !, N1 is N-1, ntimes(M, N1).
@@ -48,10 +44,13 @@ ntimes(M, N) :- not_not_top(M), !, N1 is N-1, ntimes(M, N1).
 not_not_top(M) :- not_top(M), !, fail.
 not_not_top(_).
 
-not_top(Goal) :- call(Goal), !, fail.
+%   run_top/1 is generated in include_all.pl.  Calling top/0 through
+%   call/1 here makes GNU Prolog several times slower.
+
+not_top(Program) :- run_top(Program), !, fail.
 not_top(_).
 
-dummy.
+run_top('$dummy').
 
 get_performance_stats(0, T0) :-
     statistics(runtime, [RT|_]),

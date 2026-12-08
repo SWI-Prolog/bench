@@ -288,6 +288,7 @@ noexpand((:- table(_))).
 
 hide_term((:-op(_,_,_))) => true.
 hide_term((:- non_terminal(_))) => true.
+hide_term((:- mode(_))) => true.        % SWI-Prolog indexing hint only
 hide_term(_) => fail.
 
 pred((Head :- _), PI) =>

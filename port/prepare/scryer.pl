@@ -50,6 +50,8 @@ main(Argv) :-
     argv_options(Argv, _Pos, Options),
     prepare(Options).
 
+term_expansion(enable_tabling,
+               (:- use_module(library(tabling)))).
 term_expansion((:- use_module(library(clpfd))),
                [ (:- use_module(library(clpz))),
                  (:- op(700, xfx, in)),
@@ -113,7 +115,10 @@ include_file(Out, File) :-
 test_file(File) :-
     debug(port, "Testing whether scryer-prolog can load ~q ...", [File]),
     file_prog(File, Prog),
-    format(string(Goal), "'~w:top'", [Prog]),
+    Prog \== pingpong,                  % tabling is quadratic: hours
+    % Run twice: Scryer fails to call a tabled predicate again after
+    % abolish_all_tables/0 if an earlier call has completed.
+    format(string(Goal), "'~w:top','~w:top'", [Prog, Prog]),
     process_create(path('scryer-prolog'),
                    [ File, '-g', Goal, '-g', halt ],
                    [ stdout(pipe(Err)),

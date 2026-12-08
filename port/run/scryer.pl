@@ -26,8 +26,12 @@ use_program(Program, N, F) :-
     N is max(1, round(N0*F)).
 
 run_program(Program, N, S, Format) :-
-%    write_term(S, Program, []), nl,
-    ntimes(Program, N, Time, GC), !,
+    catch(ntimes(Program, N, Time, GC), E,
+          ( write_term(user_error, failed(Program, E), [quoted(true)]),
+            nl(user_error),
+            fail
+          )),
+    !,
     report_time(S, Program, Time, GC, Format).
 
 ntimes(M, N, T, GC):-
