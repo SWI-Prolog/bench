@@ -60,8 +60,10 @@ program_condition(pingpong,     tabling).
 program_condition(fib,          tabling).
 program_condition(fib,          unbounded).
 program_condition(moded_path,   tabling).
-program_condition(moded_path,   not(yap)).      % No lattice answer subsumption
+program_condition(moded_path,   answer_subsumption).
 program_condition(det,          ssu).
+program_condition(queens_clpfd, clpfd).
+program_condition(symbolic,     int64).         % integers up to 2^63
 
 system_satisfies(unbounded) :-
     current_prolog_flag(bounded, false).
@@ -71,3 +73,7 @@ system_satisfies(tabling) :-
     \+ current_prolog_flag(dialect, sicstus).
 system_satisfies(ssu) :-
     current_prolog_flag(dialect, swi).
+system_satisfies(answer_subsumption) :-         % lattice answer subsumption
+    current_prolog_flag(dialect, swi).
+system_satisfies(clpfd).
+system_satisfies(int64).

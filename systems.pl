@@ -49,6 +49,54 @@ local  installations.   Loading  `local_systems.pl`  is  preferred  over
 compare:system(Id, Label, Exe, Speedup, Argv, Options, Script) :-
     system(Id, Label, Exe, Speedup, Argv, Options, Script).
 
+%!  system_lacks(?Id, ?Feature) is nondet.
+%!  system_excludes(?Id, ?Program, ?Reason) is nondet.
+%!  system_port(?Id, ?Port) is nondet.
+%
+%   Explain why a system has no result for a program in the chart.
+%   system_lacks/2 lists the features from program_condition/2 in
+%   programs.pl that a system does not provide.  system_excludes/3
+%   gives a reason for a specific program.  system_port/2 tells which
+%   directory below `port/programs` holds the programs of a system, if
+%   this is not the system id.
+
+:- multifile
+    compare:system_lacks/2,
+    compare:system_excludes/3,
+    compare:system_port/2.
+
+compare:system_lacks(Id, Feature) :-
+    lacks(Id, Feature).
+compare:system_excludes(Id, Program, Reason) :-
+    excludes(Id, Program, Reason).
+compare:system_port('gprolog-native', gprolog).
+
+lacks(Id, ssu) :-
+    \+ sub_atom(Id, 0, _, _, swipl).
+lacks(Id, Feature) :-
+    gprolog(Id),
+    gprolog_lacks(Feature).
+lacks(yap,     answer_subsumption).
+lacks(sicstus, tabling).
+lacks(scryer,  answer_subsumption).
+lacks(xsb,     unbounded).
+lacks(xsb,     clpfd).
+lacks(ciao,    answer_subsumption).
+lacks(eclipse, tabling).
+
+gprolog(gprolog).
+gprolog('gprolog-native').
+
+gprolog_lacks(tabling).
+gprolog_lacks(unbounded).
+gprolog_lacks(int64).
+gprolog_lacks(clpfd).
+
+excludes(ciao,   perfect,      'Ciao bug: big integers in compiled heads').
+excludes(ciao,   queens_clpfd, 'clpfd: abs/1 constraint fails').
+excludes(scryer, fib,          'Scryer bug: tabling after abolish_all_tables').
+excludes(scryer, pingpong,     'tabling too slow (quadratic)').
+
 %!  system(+Id, -Label, -Exe, +Speedup, -Argv, -Options, -Script) is det.
 %
 %   Specify a system for running the benchmark.

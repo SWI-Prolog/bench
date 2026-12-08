@@ -55,7 +55,14 @@
 :- meta_predicate
     progress(0, +, +, +).
 :- multifile
-    system/7.
+    system/7,
+    system_lacks/2,                     % ?System, ?Feature
+    system_excludes/3,                  % ?System, ?Program, ?Reason
+    system_port/2.                      % ?System, ?PortDir
+:- dynamic
+    system_lacks/2,
+    system_excludes/3,
+    system_port/2.
 
 /** <module> Compare multiple Prolog systems
 
@@ -567,7 +574,7 @@ csv_join(Out, Jobs, Options) :-
 csv_join(Out, Jobs) :-
     maplist(job_times, Jobs, Data),
     findall(P, distinct(P, (member(D, Data), member(P-_, D))), Programs),
-    maplist(make_row(Data), Programs, Rows),
+    maplist(make_row(Jobs, Data), Programs, Rows),
     maplist(job_label, Jobs, Labels),
     add_average(Rows, AvgRow),
     Hdr =.. [row, program | Labels],
@@ -583,6 +590,7 @@ job_times(job(_System, Speedup, CSVFile, _), Times) :-
     csv_read_file(CSVFile, Rows, [convert(true), match_arity(false)]),
     findall(P-T,
             ( member(row(P, UTime, GC), Rows),
+              P \== average,               % written by some drivers
               number(UTime),
               iteration_scale(P, Speedup, Scale),
               T is (UTime+GC)*Scale
@@ -603,14 +611,32 @@ iteration_scale(Program, Speedup, Scale), program_iterations(Program, N0) =>
 iteration_scale(_, Speedup, Scale) =>
     Scale = Speedup.
 
-:- table program_iterations/2.
-
 program_iterations(Program, N0) :-
+    programs_terms(Terms),
+    memberchk(program(Program, N0), Terms).
+
+program_condition(Program, Condition) :-
+    programs_terms(Terms),
+    member(program_condition(Program, Condition), Terms).
+
+:- table programs_terms/1.
+
+programs_terms(Terms) :-
+    bench_file('programs.pl', File),
+    read_file_to_terms(File, Terms, []).
+
+%!  bench_file(+Spec, -File) is det.
+%
+%   File is the absolute file for Spec relative to this directory.
+
+bench_file(Spec, File) :-
     module_property(compare, file(Me)),
     file_directory_name(Me, Dir),
-    directory_file_path(Dir, 'programs.pl', File),
-    read_file_to_terms(File, Terms, []),
-    member(program(Program, N0), Terms).
+    phrase(segments(Spec), Segments),
+    atomic_list_concat([Dir|Segments], /, File).
+
+segments(A/B) --> !, segments(A), segments(B).
+segments(A)   --> [A].
 
 %!  file_base_system(+Base, ?System, -Speedup) is semidet.
 %
@@ -636,15 +662,88 @@ system_label(System, Label) :-
     !.
 system_label(System, System).
 
-make_row(Data, Program, Row) :-
-    maplist(program_time(Program), Data, Times),
+make_row(Jobs, Data, Program, Row) :-
+    maplist(program_time(Program), Jobs, Data, Times),
     Row =.. [row, Program | Times].
 
-program_time(Program, Times, Time) :-
-    (   memberchk(Program-Time0, Times)
-    ->  Time = Time0
-    ;   Time = (-)
+%!  program_time(+Program, +Job, +Times, -Cell) is det.
+%
+%   Cell is the time of Program or, if there is no result, an atom
+%   that explains why.
+
+program_time(Program, job(System, _, _, _), Times, Cell) :-
+    (   memberchk(Program-Time, Times)
+    ->  Cell = Time
+    ;   missing_reason(System, Program, Cell)
     ).
+
+%!  missing_reason(+System, +Program, -Reason) is det.
+%
+%   Explain why System has no result for Program, using system_lacks/2
+%   and system_excludes/3 from systems.pl and program_condition/2 from
+%   programs.pl.
+
+missing_reason(System, Program, Reason) :-
+    system_excludes(System, Program, Reason0),
+    !,
+    Reason = Reason0.
+missing_reason(System, Program, Reason) :-
+    findall(Text,
+            ( program_condition(Program, Feature),
+              system_lacks(System, Feature),
+              feature_text(Feature, Text)
+            ),
+            Texts),
+    Texts \== [],
+    !,
+    atomic_list_concat(Texts, ', ', Reason).
+missing_reason(System, Program, 'failed port test') :-
+    port_rejected(System, Program),
+    !.
+missing_reason(_, _, 'failed during run').
+
+feature_text(tabling,            'no tabling').
+feature_text(answer_subsumption, 'no answer subsumption').
+feature_text(unbounded,          'no unbounded integers').
+feature_text(int64,              'no 64-bit integers').
+feature_text(clpfd,              'no clpfd').
+feature_text(ssu,                'no SSU rules').
+
+%!  port_rejected(+System, +Program) is semidet.
+%
+%   True when System is ported (see port/prepare) and the port does
+%   not include Program, i.e., the program failed the port's test.
+
+port_rejected(System, Program) :-
+    (   system_port(System, Port)
+    ->  true
+    ;   Port = System
+    ),
+    bench_file(port/programs/Port/'include_all.pl', File),
+    exists_file(File),
+    read_file_to_codes(File, Codes, []),
+    phrase(words(Words), Codes),
+    atom_codes(Program, PCodes),
+    \+ member(PCodes, Words),
+    append(`bench_`, PCodes, XSBCodes),     % XSB prefixes the files
+    \+ member(XSBCodes, Words).
+
+words([W|Ws]) -->
+    string_without(`abcdefghijklmnopqrstuvwxyz0123456789_`, _),
+    word(W),
+    { W \== [] },
+    !,
+    words(Ws).
+words([]) -->
+    remainder(_).
+
+word([C|Cs]) -->
+    [C],
+    { code_type(C, csym) },
+    !,
+    word(Cs).
+word([]) -->
+    [].
 
 add_average(Rows, AvgRow) :-
     Rows = [R1|_],
@@ -656,10 +755,13 @@ avg(I, Arity, Rows, [Avg|T]) :-
     I =< Arity,
     !,
     maplist(arg(I), Rows, Col0),
-    exclude(=(-), Col0, Col),
+    include(number, Col0, Col),
     sum_list(Col, Sum),
     length(Col, Len),
-    Avg is Sum/float(Len),
+    (   Len > 0
+    ->  Avg is Sum/float(Len)
+    ;   Avg = (-)
+    ),
     I2 is I+1,
     avg(I2, Arity, Rows, T).
 avg(_, _, _, []).
@@ -722,7 +824,7 @@ average_row(Row) :-
 %!  ratio_row(+Labels, +CSVRow, -Row) is det.
 %
 %   Row is row(Program, BaseTime, Cells), where each cell is one of
-%   r(Ratio,Time) or `-` if there is no (plausible) data.  Times over a
+%   r(Ratio,Time) or na(Reason) if there is no (plausible) data.  Times over a
 %   day are considered measurement errors.
 
 ratio_row(Labels, CSVRow, row(Program, Base, Cells)) :-
@@ -736,10 +838,18 @@ ratio_cell(Program, Base, Label, Time, Cell) :-
         ->  Ratio is Time/Base,
             Cell = r(Ratio, Time)
         ;   print_message(warning, bench_implausible(Program, Label, Time)),
-            Cell = (-)
+            Cell = na('implausible time')
         )
-    ;   Cell = (-)
+    ;   number(Time)
+    ->  Cell = na('no result for the first system')
+    ;   no_result_reason(Time, Reason),
+        Cell = na(Reason)
     ).
+
+no_result_reason(-, Reason) =>                % older CSV files
+    Reason = 'n/a'.
+no_result_reason(Reason0, Reason) =>
+    Reason = Reason0.
 
 row_gmean(row(_, _, Cells), GMean) :-
     cells_gmean(Cells, GMean).
@@ -845,7 +955,7 @@ svg(Out, Scale, BaseLabel, Labels, Rows, GMeans) :-
     format(Out, '</svg>~n', []).
 
 gmean_cells([], []).
-gmean_cells([-|T0], [-|T]) :- !, gmean_cells(T0, T).
+gmean_cells([-|T0], [na('n/a')|T]) :- !, gmean_cells(T0, T).
 gmean_cells([G|T0], [r(G,-)|T]) :- gmean_cells(T0, T).
 
 %!  legend_lines(+Labels, +Width, -Lines) is det.
@@ -971,10 +1081,13 @@ bar(Out, Layout, Colors, NSys, Y, Cell, Title, I, I1) :-
                    [LX, TY, FontSize, RText])
         ;   true
         )
-    ;   LX is X1+3,
+    ;   Cell = na(Reason),
+        LX is X1+3,
+        NAFontSize is max(Bar, 6),          % must fit the bar slot
+        xml_text(Reason, RText),
         format(Out, '<text x="~1f" y="~1f" font-size="~w" fill="#999999" \c
-                     dominant-baseline="middle">n/a</text>~n',
-               [LX, TY, FontSize])
+                     dominant-baseline="central">~w</text>~n',
+               [LX, TY, NAFontSize, RText])
     ),
     (   I == NSys
     ->  Layout = layout(_, _, _, RowH),
@@ -1021,7 +1134,9 @@ cluster_title(Program, BaseLabel-Base, Labels, Cells, I, Title) :-
         ( format('~w~n   ~w: ', [Program, BaseLabel]),
           (   number(Base)
           ->  format('~3f sec (base)', [Base])
-          ;   format('base', [])
+          ;   Base == (-)
+          ->  format('base', [])
+          ;   format('~w (base)', [Base])
           ),
           forall(nth1(J, Labels, Label),
                  ( nth1(J, Cells, Cell),
@@ -1041,8 +1156,8 @@ cell_text(r(Ratio, Time), Text) =>
     ->  format(atom(Text), '~w (~3f sec)', [Speed, Time])
     ;   Text = Speed
     ).
-cell_text(-, Text) =>
-    Text = 'n/a'.
+cell_text(na(Reason), Text) =>
+    Text = Reason.
 
 speed_text(Ratio, Text) :-
     (   Ratio =:= 1

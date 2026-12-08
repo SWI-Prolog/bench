@@ -69,6 +69,19 @@ the most accurate ones.  With an explicit speedup, it uses cached
 results only if they are at least as accurate and runs the system
 otherwise.  The joined results are in `data/all.csv`.
 
+If a system has no result for a program, the chart and `data/all.csv`
+show why:
+
+  - A missing feature, such as "no tabling".  Programs declare the
+    features they need using program_condition/2 in `programs.pl`.
+    `systems.pl` lists the features each system lacks
+    (system_lacks/2) and gives reasons for individual programs, such as
+    a known bug (system_excludes/3).
+  - "failed port test" if the program is not in the system's
+    `port/programs/<system>` because it failed the test while preparing.
+  - "failed during run" otherwise: the program failed or raised an
+    error while benchmarking.
+
 ### Getting reliable timings
 
 By default, `compare.pl` runs  the  suite   5  times  for each system and
