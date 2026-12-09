@@ -96,6 +96,7 @@ excludes(ciao,   perfect,      'Ciao bug: big integers in compiled heads').
 excludes(ciao,   queens_clpfd, 'clpfd: abs/1 constraint fails').
 excludes(scryer, fib,          'Scryer bug: tabling after abolish_all_tables').
 excludes(scryer, pingpong,     'tabling too slow (quadratic)').
+excludes(trealla, moded_path,  'Trealla bug: fails after other tabled programs').
 
 %!  run_args(+Speedup, -Args) is det.
 %!  run_goal(+Speedup, -Goal) is det.

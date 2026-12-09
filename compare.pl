@@ -686,7 +686,11 @@ verify_row(Systems, Widths, Program, F0-N0, F-N) :-
     nl.
 
 verify_cell(Program, System, Width, F0-N0, F-N) :-
-    (   verify_result(System, Program, Result)
+    (   system_excludes(System, Program, Reason)
+    ->  F = F0,                         % known problem, see systems.pl
+        N = [note(System, Program, Reason)|N0],
+        cell(-, Width, [])
+    ;   verify_result(System, Program, Result)
     ->  N = N0,
         (   Result == passed
         ->  F = F0,
