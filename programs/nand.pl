@@ -42,6 +42,12 @@ main(N) :-
 main(_).
 %	write('Search completed'), nl.
 
+%   verify/0 checks the answer of the benchmark.
+
+%   The best 2 input xor circuit uses 4 nand gates.
+
+verify :- main(0), !, access(bound, NumGs), NumGs == 6.
+
 %  Test input
 %  init_state(circuit(NumInputs, NumOutputs, FunctionList))
 init_state(0, 2, 3, [		% 2 input xor

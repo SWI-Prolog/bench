@@ -25,6 +25,10 @@ top :-
     ;   throw(error(checksum(compiler, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 compile_run_all([], Sum, Sum).
 compile_run_all([P|Ps], Sum0, Sum) :-
     program_codes(P, Codes),

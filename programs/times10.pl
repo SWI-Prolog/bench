@@ -12,6 +12,15 @@ top:-times10.
 
 times10 :- d(((((((((x*x)*x)*x)*x)*x)*x)*x)*x)*x,x,_).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    d(((((((((x*x)*x)*x)*x)*x)*x)*x)*x)*x,x,D),
+    !,
+    D == ((((((((1*x+x*1)*x+x*x*1)*x+x*x*x*1)*x+x*x*x*x*1)*x+
+         x*x*x*x*x*1)*x+x*x*x*x*x*x*1)*x+x*x*x*x*x*x*x*1)*x+
+         x*x*x*x*x*x*x*x*1)*x+x*x*x*x*x*x*x*x*x*1.
+
 d(U+V,X,DU+DV) :- !,
     d(U,X,DU),
     d(V,X,DV).

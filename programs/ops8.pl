@@ -12,6 +12,16 @@ top:-ops8.
 
 ops8 :- d((x+1)*((^(x,2)+2)*(^(x,3)+3)),x,_).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :- verify_ops8.
+
+verify_ops8 :-
+    d((x+1)*((^(x,2)+2)*(^(x,3)+3)),x,D),
+    !,
+    D == (1+0)*((x^2+2)*(x^3+3)) +
+         (x+1)*((1*2*x^1+0)*(x^3+3)+(x^2+2)*(1*3*x^2+0)).
+
 d(U+V,X,DU+DV) :- !,
     d(U,X,DU),
     d(V,X,DV).

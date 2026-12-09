@@ -27,6 +27,10 @@ top :-
     ;   throw(error(checksum(xref, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 xref_all(Sum) :-
     source_files(Files),
     xref_files(Files, Results),

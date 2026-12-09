@@ -16,6 +16,14 @@ serialise :-
     atom_codes('ABLE WAS I ERE I SAW ELBA', Codes),
     serialise(Codes,_).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    atom_codes('ABLE WAS I ERE I SAW ELBA', Codes),
+    serialise(Codes, R),
+    !,
+    R == [2,3,6,4,1,9,2,8,1,5,1,4,7,4,1,5,1,8,2,9,1,4,6,3,2].
+
 serialise(L,R) :-
     pairlists(L,R,A),
     arrange(A,T),

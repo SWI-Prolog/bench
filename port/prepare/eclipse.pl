@@ -102,15 +102,15 @@ include_file(Out, File) :-
 %!  test_file(+File) is semidet.
 %
 %   True when ECLiPSe can compile File  without errors or warnings and
-%   its top/0 succeeds.
+%   its top/0 and verify/0 succeed.
 
 test_file(File) :-
     debug(port, "Testing whether ECLiPSe can load ~q ...", [File]),
     file_base_name(File, Base),
     file_name_extension(Prog, _, Base),
     format(string(Goal),
-           "compile(~q), ('~w:top' -> halt ; exit(1))",
-           [File, Prog]),
+           "compile(~q), ('~w:top', '~w:verify' -> halt ; exit(1))",
+           [File, Prog, Prog]),
     process_create(path(eclipse),
                    [ '-L', iso, '-e', Goal ],
                    [ stdout(pipe(Out)),

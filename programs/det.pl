@@ -40,6 +40,14 @@ top :- numlist(1, 1000, List),
 top :- rdet(100000).
 top.
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    numlist(1, 1000, List),
+    slist(List, 0, Sum),
+    Sum == 500500,
+    rdet(100000).
+
 slist([], Sum0, Sum) => Sum = Sum0.
 slist([H|T], Sum0, Sum) => Sum1 is Sum0+H, slist(T, Sum1, Sum).
 

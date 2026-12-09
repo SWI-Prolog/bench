@@ -3,6 +3,17 @@
 top:-
 	zebra(_Houses).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    zebra(Houses), !,
+    Houses == [ house(yellow,norwegian,fox,water,kools),
+                house(blue,ukrainian,horse,tea,chesterfields),
+                house(red,english,snails,milk,winstons),
+                house(ivory,spanish,dog,orange_juice,lucky_strikes),
+                house(green,japanese,zebra,coffee,parliaments)
+              ].
+
 zebra(Houses) :-
 	houses(Houses),
 	my_member(house(red, english, _, _, _), Houses),

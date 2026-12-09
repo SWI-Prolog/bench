@@ -35,6 +35,20 @@
 top:-queens(8,Qs),fail.
 top.
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    findall(Qs, queens(8,Qs), All),
+    All = [First|_],
+    First == [4,2,7,3,6,8,5,1],
+    verify_count(All, 0, Count),
+    Count == 92.
+
+verify_count([], N, N).
+verify_count([_|T], N0, N) :-
+    N1 is N0+1,
+    verify_count(T, N1, N).
+
 queens(N,Qs) :-
 	range(1,N,Ns),
 	queens(Ns,[],Qs).

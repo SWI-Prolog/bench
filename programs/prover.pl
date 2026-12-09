@@ -24,6 +24,12 @@ prover :- problem(_, P, C),
 	  fail.
 prover.
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    findall(N, (problem(N, P, C), implies(P, C)), Ns),
+    Ns == [3,4,5,6,7,8,9,10].         % 1 and 2 are not valid
+
 % problem set
 
 problem( 1, -a, +a).

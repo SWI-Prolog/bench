@@ -7,6 +7,28 @@
 
 top :- n_queens(16,_), !.
 
+%   verify/0 checks the answer of the benchmark.  The first solution
+%   depends on how the system breaks ties when labeling, so we only
+%   check that it is a valid solution.
+
+verify :-
+    n_queens(16, Qs), !,
+    sort(Qs, Rows),
+    Rows == [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],
+    no_attacks(Qs).
+
+no_attacks([]).
+no_attacks([Q|Qs]) :-
+    no_attack(Qs, Q, 1),
+    no_attacks(Qs).
+
+no_attack([], _, _).
+no_attack([Q|Qs], Q0, D) :-
+    Q0 - Q =\= D,
+    Q - Q0 =\= D,
+    D1 is D+1,
+    no_attack(Qs, Q0, D1).
+
 n_queens(N, Qs) :-
 	gen_list(N, Qs),
 	Qs my_ins 1..N,

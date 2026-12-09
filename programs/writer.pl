@@ -27,6 +27,10 @@ top :-
     ;   throw(error(checksum(writer, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 codes_sum([], _, L, L, N, N, S, S).
 codes_sum([C|Cs], P, L0, L, N0, N, S0, S) :-
     L1 is L0+1,

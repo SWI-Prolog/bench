@@ -10,6 +10,20 @@
 
 top :- clean, primes(10000), !.
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    top,
+    findall(P, prime(P), Primes),
+    verify_count(Primes, 0, Count, 0, Last),
+    Count == 1229,
+    Last == 9973.
+
+verify_count([], N, N, L, L).
+verify_count([H|T], N0, N, _, L) :-
+    N1 is N0+1,
+    verify_count(T, N1, N, H, L).
+
 clean :-
     retractall(prime(_)),
     retractall(candidate(_)).

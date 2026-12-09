@@ -21,6 +21,11 @@ top :-
                  [_,_,star(_),[b,a],star(_),_,_]
                 ]).
 
+%   verify/0 checks the answer of the benchmark.  This benchmark
+%   computes no answer, so we can only check that it succeeds.
+
+verify :- top.
+
 
 init(N,M,Npats,Ipats,Result) :- init(N,M,M,Npats,Ipats,Result).
 

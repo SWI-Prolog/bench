@@ -8,8 +8,11 @@
 
 main :-
     argument_value(1, A),
-    number_atom(F, A),
-    run(F).
+    (   A == verify
+    ->  verify_all
+    ;   number_atom(F, A),
+        run(F)
+    ).
 
 % eval.pl has a development helper that calls time/1.  It is not used,
 % but gplc needs all called predicates to exist.

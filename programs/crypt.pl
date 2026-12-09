@@ -13,7 +13,16 @@
 % This program generalizes easily to any such problem.
 % Written by Peter Van Roy
 
-top:-
+top :- crypt(_).
+
+%   verify/0 checks the answer of the benchmark: 348 * 28 = 9744 with
+%   partial products 2784 and 696.
+
+verify :-
+    findall(Digits, crypt(Digits), All),
+    All == [[3,4,8,2,8,2,7,8,4,6,9,6,9,7,4,4]].
+
+crypt([A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P]) :-
 	odd(A), even(B), even(C),
 	even(E),
 	mult([C,B,A], E, [I,H,G,F|X]),

@@ -14,6 +14,20 @@ top:-log10.
 
 log10 :- d(log(log(log(log(log(log(log(log(log(log(x)))))))))),x,_).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :- verify_log10.
+
+verify_log10 :-
+    d(log(log(log(log(log(log(log(log(log(log(x)))))))))),x,D),
+    !,
+    D == 1/x/log(x)/log(log(x))/log(log(log(x)))/
+         log(log(log(log(x))))/log(log(log(log(log(x)))))/
+         log(log(log(log(log(log(x))))))/
+         log(log(log(log(log(log(log(x)))))))/
+         log(log(log(log(log(log(log(log(x))))))))/
+         log(log(log(log(log(log(log(log(log(x))))))))).
+
 d(U+V,X,DU+DV) :- !,
     d(U,X,DU),
     d(V,X,DV).

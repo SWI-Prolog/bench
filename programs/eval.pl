@@ -8,6 +8,10 @@
 top :-
     t_(1000, 1).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :- add(1000, Expr), !, V is Expr, V =:= 500501.
+
 t(D,N) :-
     time(t_(D,N)).
 

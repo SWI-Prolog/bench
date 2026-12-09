@@ -1,5 +1,10 @@
 :- use_module('../programs/scryer/include_all.pl').
 :- use_module('../../programs.pl').
+:- use_module('verify.pl').
+
+run_verify(Program) :-
+    atom_concat(Program, ':verify', Goal),
+    call(Goal).
 
 run(F) :-
     run(user_output, F, csv).

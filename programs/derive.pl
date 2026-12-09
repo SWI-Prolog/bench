@@ -14,6 +14,37 @@ ops8 :- d((x+1)*((^(x,2)+2)*(^(x,3)+3)),x,_).
 log10 :- d(log(log(log(log(log(log(log(log(log(log(x)))))))))),x,_).
 divide10 :- d(((((((((x/x)/x)/x)/x)/x)/x)/x)/x)/x,x,_).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    verify_ops8,
+    verify_log10,
+    verify_divide10.
+
+verify_ops8 :-
+    d((x+1)*((^(x,2)+2)*(^(x,3)+3)),x,D),
+    !,
+    D == (1+0)*((x^2+2)*(x^3+3)) +
+         (x+1)*((1*2*x^1+0)*(x^3+3)+(x^2+2)*(1*3*x^2+0)).
+
+verify_log10 :-
+    d(log(log(log(log(log(log(log(log(log(log(x)))))))))),x,D),
+    !,
+    D == 1/x/log(x)/log(log(x))/log(log(log(x)))/
+         log(log(log(log(x))))/log(log(log(log(log(x)))))/
+         log(log(log(log(log(log(x))))))/
+         log(log(log(log(log(log(log(x)))))))/
+         log(log(log(log(log(log(log(log(x))))))))/
+         log(log(log(log(log(log(log(log(log(x))))))))).
+
+verify_divide10 :-
+    d(((((((((x/x)/x)/x)/x)/x)/x)/x)/x)/x,x,D),
+    !,
+    D == (((((((((1*x-x*1)/x^2*x-x/x*1)/x^2*x-x/x/x*1)/x^2*x-
+         x/x/x/x*1)/x^2*x-x/x/x/x/x*1)/x^2*x-x/x/x/x/x/x*1)/x^2*x-
+         x/x/x/x/x/x/x*1)/x^2*x-x/x/x/x/x/x/x/x*1)/x^2*x-
+         x/x/x/x/x/x/x/x/x*1)/x^2.
+
 d(U+V,X,DU+DV) :- !,
     d(U,X,DU),
     d(V,X,DV).

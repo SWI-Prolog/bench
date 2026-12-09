@@ -13,6 +13,18 @@ top:-divide10.
 
 divide10 :- d(((((((((x/x)/x)/x)/x)/x)/x)/x)/x)/x,x,_).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :- verify_divide10.
+
+verify_divide10 :-
+    d(((((((((x/x)/x)/x)/x)/x)/x)/x)/x)/x,x,D),
+    !,
+    D == (((((((((1*x-x*1)/x^2*x-x/x*1)/x^2*x-x/x/x*1)/x^2*x-
+         x/x/x/x*1)/x^2*x-x/x/x/x/x*1)/x^2*x-x/x/x/x/x/x*1)/x^2*x-
+         x/x/x/x/x/x/x*1)/x^2*x-x/x/x/x/x/x/x/x*1)/x^2*x-
+         x/x/x/x/x/x/x/x/x*1)/x^2.
+
 d(U+V,X,DU+DV) :- !,
     d(U,X,DU),
     d(V,X,DV).

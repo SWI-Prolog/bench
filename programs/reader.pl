@@ -26,6 +26,10 @@ top :-
     ;   throw(error(checksum(reader, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 %   text_codes(-Codes)
 %
 %   Concatenate all lines into one code list, each line followed by

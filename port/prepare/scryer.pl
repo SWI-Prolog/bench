@@ -118,7 +118,8 @@ test_file(File) :-
     Prog \== pingpong,                  % tabling is quadratic: hours
     % Run twice: Scryer fails to call a tabled predicate again after
     % abolish_all_tables/0 if an earlier call has completed.
-    format(string(Goal), "'~w:top','~w:top'", [Prog, Prog]),
+    format(string(Goal), "'~w:top','~w:top','~w:verify'->true;halt(1)",
+           [Prog, Prog, Prog]),
     process_create(path('scryer-prolog'),
                    [ File, '-g', Goal, '-g', halt ],
                    [ stdout(pipe(Err)),

@@ -92,6 +92,17 @@ bench([], _Options) :-
     !,
     argv_usage(debug).
 bench(Args, Options) :-
+    option(verify(true), Options),
+    !,
+    args_systems(Args, Options, Systems),
+    maplist(prepare_system_(Options), Systems),
+    verify(Systems, Options).
+bench(Args, Options) :-
+    option(prepare(true), Options),
+    !,
+    args_systems(Args, Options, Systems),
+    maplist(prepare_system_(Options), Systems).
+bench(Args, Options) :-
     maplist(system_spec(Options), Args, Specs),
     maplist(known_system(Options), Specs),
     maplist(plan_job(Options), Specs, Jobs),
@@ -105,6 +116,23 @@ bench(Args, Options) :-
     ;   Jobs = [job(_,_,CSVFile,_)],
         print_message(informational, bench_no_chart(CSVFile))
     ).
+
+%!  args_systems(+Args, +Options, -Systems) is det.
+%
+%   Systems are the systems named by Args, ignoring `@Speedup`.
+
+args_systems(Args, Options, Systems) :-
+    maplist(system_spec(Options), Args, Specs),
+    maplist(spec_system, Specs, Systems),
+    maplist(defined_system, Systems).
+
+spec_system(spec(System, _, _), System).
+
+defined_system(System) :-
+    system(System),
+    !.
+defined_system(System) :-
+    existence_error(system, System).
 
 %!  system_spec(+Options, +Arg, -Spec) is det.
 %
@@ -185,6 +213,7 @@ opt_type(output,           output,           file(write)).
 opt_type(o,                output,           file(write)).
 opt_type(tmp,              data_dir,         directory).
 opt_type(prepare,          prepare,          boolean).
+opt_type(verify,           verify,           boolean).
 opt_type(bestof,           bestof,           nonneg).
 opt_type(n,                bestof,           nonneg).
 opt_type(cpu,              cpu,              nonneg).
@@ -201,7 +230,10 @@ opt_help(quiet,            "No progress messages").
 opt_help(list,             "List supported Prolog systems").
 opt_help(output,           "File for (SVG) final chart (default `bench.svg`)").
 opt_help(data_dir,         "Directory for intermediate files (default `data`)").
-opt_help(prepare,          "Force rebuilding prepared programs").
+opt_help(prepare,          "Rebuild the prepared programs and stop, \c
+                            or verify with --verify").
+opt_help(verify,           "Check the answers of the programs instead of \c
+                            running the benchmarks").
 opt_help(bestof,           "Run N rounds and use the fastest time of \c
                             each program (default 5)").
 opt_help(cpu,              "Pin the benchmark processes to CPU (Linux, \c
@@ -292,11 +324,10 @@ cached_job(job(_System, _Speedup, _CSVFile, Cached)) :-
 %!  use_cache(+Options) is semidet.
 %
 %   True when we may use the CSV file of an earlier run.  This is the
-%   default, unless `--renew` or `--prepare` is given.
+%   default, unless `--renew` is given.
 
 use_cache(Options) :-
-    \+ option(renew(true), Options),
-    \+ option(prepare(true), Options).
+    \+ option(renew(true), Options).
 
 bench_round(Options, job(System, Speedup, CSVOut, _), _, 1) :-
     !,
@@ -350,6 +381,16 @@ faster(Row, Best0, Best) :-
     ).
 
 bench_system_(Options, System, Speedup, CSVOut) :-
+    run_system(Options, System, Speedup, to_file(System, CSVOut)).
+
+%!  run_system(+Options, +System, +Speedup, :Handler) is semidet.
+%
+%   Run System with Speedup, which is a number or `verify`.  The
+%   standard output of the process is processed by call(Handler,
+%   Stream) in a separate thread.  Fails after printing a message if
+%   the process does not exit with status 0.
+
+run_system(Options, System, Speedup, Handler) :-
     system(System, _Label, Exe0, Speedup, Argv0, CreateOpts, Script),
     pin_cpu(Exe0, Argv0, Exe, Argv, Options),
     (   Script == ""
@@ -371,7 +412,7 @@ bench_system_(Options, System, Speedup, CSVOut) :-
     ->  true
     ;   thread_create(call_cleanup(write(In, Script), close(In)), TID1)
     ),
-    thread_create(to_file(System, CSVOut, Out), TID2),
+    thread_create(call(Handler, Out), TID2),
     (   nonvar(Error)
     ->  call_cleanup(
             read_string(Error, _, ErrorString),
@@ -529,6 +570,143 @@ version(Version) -->
 
 
 		 /*******************************
+		 *            VERIFY		*
+		 *******************************/
+
+:- dynamic
+    verify_result/3,                    % System, Program, Result
+    verify_run_failed/1.                % System
+
+%!  verify(+Systems, +Options) is det.
+%
+%   Run verify/0 of all programs on Systems and print a table with the
+%   results.  Halts with status 1 if some program does not pass on some
+%   system or the process of some system failed.
+
+verify(Systems, Options) :-
+    retractall(verify_result(_,_,_)),
+    retractall(verify_run_failed(_)),
+    maplist(verify_system(Options), Systems),
+    verify_table(Systems, Failed),
+    findall(S, verify_run_failed(S), RunFailed),
+    (   RunFailed == []
+    ->  true
+    ;   atomic_list_concat(RunFailed, ', ', RunFailedText),
+        format('Failed to run: ~w~n', [RunFailedText])
+    ),
+    (   Failed == 0,
+        RunFailed == []
+    ->  true
+    ;   halt(1)
+    ).
+
+verify_system(Options, System) :-
+    (   progress(run_system(Options, System, verify,
+                            verify_lines(System)),
+                 "Verifying \"~w\"", [System], Options)
+    ->  true
+    ;   assertz(verify_run_failed(System))  % reported, programs show no result
+    ).
+
+verify_lines(System, In) :-
+    call_cleanup(verify_lines_(System, In), close(In)).
+
+verify_lines_(System, In) :-
+    read_line_to_string(In, Line),
+    (   Line == end_of_file
+    ->  true
+    ;   (   verify_line(Line, Program, Result)
+        ->  assertz(verify_result(System, Program, Result))
+        ;   memberchk(Line, ["program,result", "yes"])
+        ->  true
+        ;   print_message(warning, bench_output(System, Line))
+        ),
+        verify_lines_(System, In)
+    ).
+
+verify_line(Line, Program, Result) :-
+    split_string(Line, ",", "", [ProgramS, ResultS]),
+    atom_string(Result, ResultS),
+    memberchk(Result, [passed, failed, error]),
+    atom_string(Program, ProgramS).
+
+%!  verify_table(+Systems, -Failed) is det.
+%
+%   Print the verification results as a table with a row for each
+%   program and a column for each system.  Failed is the number of
+%   results that are not `passed`, including programs that should have
+%   run but have no result.  If a system did not run a program because
+%   it lacks a feature or the program failed the port test, the reason
+%   is printed below the table.
+
+verify_table(Systems, Failed) :-
+    programs_terms(Terms),
+    findall(P, member(program(P, _), Terms), Programs),
+    maplist(system_column_width, Systems, Widths),
+    format('~n~w~t~18|', ['Program']),
+    maplist(verify_cell_header, Systems, Widths),
+    nl,
+    sum_list(Widths, W0),
+    W is W0+18,
+    format('~`\u2015t~*|~n', [W]),
+    foldl(verify_row(Systems, Widths), Programs, 0-[], Failed-RevNotes),
+    reverse(RevNotes, Notes),
+    (   Notes == []
+    ->  true
+    ;   format('~nNot verified:~n'),
+        forall(distinct(S-R, member(note(S, _, R), Notes)),
+               ( findall(P, member(note(S, P, R), Notes), Ps),
+                 atomic_list_concat(Ps, ', ', PText),
+                 format('  ~w (~w): ~w~n', [S, R, PText])
+               ))
+    ),
+    (   Failed == 0
+    ->  format('~nAll verified programs passed~n')
+    ;   format('~n~D results did not pass~n', [Failed])
+    ).
+
+system_column_width(System, Width) :-
+    atom_length(System, Len),
+    Width is max(Len, 7) + 2.
+
+verify_cell_header(System, Width) :-
+    cell(System, Width, []).
+
+%   cell(+Text, +Width, +Attributes) prints Text right aligned.
+
+cell(Text, Width, Attributes) :-
+    atom_length(Text, Len),
+    Pad is Width-Len,
+    format('~*c', [Pad, 0' ]),
+    ansi_format(Attributes, '~w', [Text]).
+
+verify_row(Systems, Widths, Program, F0-N0, F-N) :-
+    format('~w~t~18|', [Program]),
+    foldl(verify_cell(Program), Systems, Widths, F0-N0, F-N),
+    nl.
+
+verify_cell(Program, System, Width, F0-N0, F-N) :-
+    (   verify_result(System, Program, Result)
+    ->  N = N0,
+        (   Result == passed
+        ->  F = F0,
+            cell(passed, Width, [])
+        ;   F is F0+1,
+            upcase_atom(Result, Text),
+            cell(Text, Width, [bold, fg(red)])
+        )
+    ;   missing_reason(System, Program, Reason),
+        Reason \== 'failed during run'
+    ->  F = F0,
+        N = [note(System, Program, Reason)|N0],
+        cell(-, Width, [])
+    ;   F is F0+1,                      % should have run, but no result
+        N = N0,
+        cell('MISSING', Width, [bold, fg(red)])
+    ).
+
+
+		 /*******************************
 		 *            PREPARE		*
 		 *******************************/
 
@@ -544,6 +722,10 @@ prepare_system_(Options, System) :-
     (   option(prepare(true), Options)
     ->  delete_directory_contents(Dir),
         fail
+    ;   \+ prepared_up_to_date(System, InclFile)
+    ->  progress("Prepared files for \"~w\" are out of date", System, Options),
+        delete_directory_contents(Dir),
+        fail
     ;   progress("Using existing prepared files for \"~w\"", System, Options),
         !
     ).
@@ -554,6 +736,25 @@ prepare_system_(Options, System) :-
     progress(System:prepare(Options),
              "Preparing scripts for \"~w\"", System, Options).
 prepare_system_(_, _).
+
+%!  prepared_up_to_date(+System, +InclFile) is semidet.
+%
+%   True when the prepared files of System, represented by InclFile,
+%   are newer than the programs and the port scripts.
+
+prepared_up_to_date(System, InclFile) :-
+    time_file(InclFile, Prepared),
+    format(atom(PrepareScript), 'port/prepare/~w.pl', [System]),
+    expand_file_name('programs/*.pl', Programs),
+    expand_file_name('port/run/*.pl', Drivers),
+    append([ [ 'programs.pl', PrepareScript, 'port/tools/modularize.pl' ],
+             Programs, Drivers
+           ], Sources),
+    \+ ( member(Source, Sources),
+         exists_file(Source),
+         time_file(Source, Modified),
+         Modified > Prepared
+       ).
 
 
 

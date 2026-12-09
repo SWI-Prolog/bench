@@ -124,7 +124,8 @@ write_include(Out, OkFiles) :-
     format(Out, '~s',
            {|string||
             :- module(programs,
-                      [ run/1
+                      [ run/1,
+                        verify_all/0
                       ]).
 
             has_program(P) :-
@@ -135,7 +136,9 @@ write_include(Out, OkFiles) :-
            |}),
     include_file_contents(Out, '../../programs.pl'),
     include_file_contents(Out, '../run/trealla.pl'),
+    include_file_contents(Out, '../run/verify.pl'),
     maplist(top_link_clause(Out), OkFiles),
+    maplist(verify_link_clause(Out), OkFiles),
     maplist(include_file(Out), OkFiles).
 
 here.
@@ -160,6 +163,12 @@ top_link_clause(Out, File) :-
     atom_concat(Prog, ':top', Goal),
     portray_clause(Out, (run_top(Goal) :- Goal)).
 
+verify_link_clause(Out, File) :-
+    file_base_name(File, RelFile),
+    file_name_extension(Prog, _, RelFile),
+    atom_concat(Prog, ':verify', Goal),
+    portray_clause(Out, (run_verify(Prog) :- Goal)).
+
 include_file(Out, File) :-
     file_base_name(File, RelFile),
     format(Out, ':- use_module(~q).~n', [RelFile]).
@@ -167,7 +176,8 @@ include_file(Out, File) :-
 test_file(File) :-
     debug(port, "Testing whether Trealla Prolog can load ~q ...", [File]),
     file_prog(File, Prog),
-    format(string(Goal), "'~w:top',halt", [Prog]),
+    format(string(Goal), "('~w:top','~w:verify'->true;halt(1)),halt",
+           [Prog, Prog]),
     process_create(path('tpl'),
                    [ '-g', Goal, '-l', File ],
                    [ stdout(pipe(Err)),

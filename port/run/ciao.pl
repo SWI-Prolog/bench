@@ -1,5 +1,10 @@
 :- include('../programs/ciao/include_all').
 :- include('../../programs').
+:- include(verify).
+
+run_verify(Program) :-
+    atom_concat(Program, ':verify', Goal),
+    call(Goal).
 
 run(F) :-
     run(user_output, F, csv).

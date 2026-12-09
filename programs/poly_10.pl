@@ -14,6 +14,42 @@ top:-poly_10.
 
 poly_10 :- test_poly(P), poly_exp(10, P, _).
 
+%   verify/0 checks the answer of the benchmark.
+
+%   (x+y+z+1)^10 for x=2, y=3, z=5 is 11^10.  We compute 11^10 because
+%   XSB cannot store integer constants of more than 32 bits.
+
+verify :-
+    test_poly(P),
+    poly_exp(10, P, R),
+    !,
+    poly_value(R, V),
+    power(10, 11, 1, Expected),
+    V =:= Expected.
+
+poly_value(poly(Var,Terms), V) :-
+    !,
+    var_value(Var, X),
+    terms_value(Terms, X, 0, V).
+poly_value(C, C).
+
+var_value(x, 2).
+var_value(y, 3).
+var_value(z, 5).
+
+terms_value([], _, V, V).
+terms_value([term(E,C)|Terms], X, V0, V) :-
+    poly_value(C, CV),
+    power(E, X, 1, XE),
+    V1 is V0 + CV*XE,
+    terms_value(Terms, X, V1, V).
+
+power(0, _, P, P) :- !.
+power(E, X, P0, P) :-
+    P1 is P0*X,
+    E1 is E-1,
+    power(E1, X, P1, P).
+
 % test polynomial definition
 
 test_poly(P) :-

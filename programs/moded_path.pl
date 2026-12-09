@@ -35,6 +35,10 @@ top :-
     abolish_all_tables,
     \+ \+ (path(a, e, T), ok_path(T)).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 enable_tabling.                         % so we can expand
 
 :- table

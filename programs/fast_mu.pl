@@ -25,6 +25,14 @@
 
 top :- theorem([m,u,i,i,u]).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    derive([m,i], [m,u,i,i,u], 1, 4, D, 0), !,
+    D == [ rule(2,[m,i,i]), rule(2,[m,i,i,i,i]), rule(2,[m,i,i,i,i,i,i,i,i]),
+           rule(3,[m,u,i,i,i,i,i]), rule(3,[m,u,i,i,u])
+         ].
+
 % First break goal atom into a list of characters,
 % find the derivation, and then print the results.
 theorem(G) :-

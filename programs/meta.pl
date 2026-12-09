@@ -25,6 +25,10 @@ top :-
     ;   throw(error(checksum(meta, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 run_queries([], Sum, Sum).
 run_queries([Q|Qs], Sum0, Sum) :-
     run_query(Q, N, Size),

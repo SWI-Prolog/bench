@@ -205,9 +205,81 @@ ntimes(M, N, T, GC):-
 :- if(current_prolog_flag(static, true)).
 top(M, Goal) :-
     atom_concat(M, ':top', Goal).
+
+verify_goal(M, Goal) :-
+    atom_concat(M, ':verify', Goal),
+    current_predicate(Goal/0).
 :- else.
 top(M, M:top).
+
+verify_goal(M, M:verify) :-
+    current_predicate(M:verify/0).
 :- endif.
+
+%!  verify_all is semidet.
+%!  verify_all(+Format) is semidet.
+%
+%   Run verify/0 of each program once to check that the program
+%   computes the correct answer.  Using Format `csv`, this emits a line
+%   `Program,Result` for each program, where Result is one of `passed`,
+%   `failed` or `error`, and always succeeds.  Otherwise the results
+%   are formatted for human consumption and verify_all/1 fails if some
+%   program does not pass.  Note that this may not be called verify/0
+%   because the program modules inherit from `user`.
+
+verify_all :-
+    verify_all(default).
+
+verify_all(Format) :-
+    current_output(S),
+    verify_header(S, Format),
+    findall(P, (use_program(P, _), has_program(P)), Programs),
+    verify_programs(Programs, S, Format, 0, Failed),
+    verify_footer(S, Format, Failed).
+
+verify_header(S, csv) :-
+    !,
+    format(S, 'program,result~n', []).
+verify_header(_, _).
+
+verify_footer(_, csv, _) :-
+    !.
+verify_footer(S, _, 0) :-
+    !,
+    format(S, 'All programs passed~n', []).
+verify_footer(S, _, Failed) :-
+    format(S, '~w programs did not pass~n', [Failed]),
+    fail.
+
+verify_programs([], _, _, F, F).
+verify_programs([P|Ps], S, Format, F0, F) :-
+    verify_program(P, Result),
+    report_verify(S, P, Result, Format),
+    flush_output(S),
+    (   Result == passed
+    ->  F1 = F0
+    ;   F1 is F0+1
+    ),
+    verify_programs(Ps, S, Format, F1, F).
+
+report_verify(S, P, Result, csv) :-
+    !,
+    functor(Result, Name, _),
+    format(S, '~w,~w~n', [P, Name]).
+report_verify(S, P, Result, _) :-
+    format(S, '~w~t~18| ~q~n', [P, Result]).
+
+verify_program(P, Result) :-
+    verify_goal(P, Goal),
+    !,
+    (   catch(Goal, E, true)
+    ->  (   var(E)
+        ->  Result = passed
+        ;   Result = error(E)
+        )
+    ;   Result = failed
+    ).
+verify_program(_, error(no_verify)).
 
 %   ntimes(:Goal, +N)
 %

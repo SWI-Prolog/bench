@@ -1,5 +1,6 @@
 :- include('../programs/gprolog/include_all').
 :- include('../../programs').
+:- include(verify).               % run_verify/1 is in include_all.pl
 
 run(F) :-
     run(user_output, F, csv).

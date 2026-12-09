@@ -25,6 +25,10 @@ top :-
     ;   throw(error(checksum(rules, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 reason(Sum) :-
     base_store(Base),
     saturate(Base, st(t,t), Base, 0, Rounds, 0, Full),

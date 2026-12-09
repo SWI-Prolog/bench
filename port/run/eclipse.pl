@@ -37,6 +37,11 @@
 
 :- include('../../programs.pl').
 :- include('../programs/eclipse/include_all.pl').
+:- include('verify.pl').
+
+run_verify(Program) :-
+    atom_concat(Program, ':verify', Goal),
+    call(Goal).
 
 run(F) :-
     run(user_output, F, csv).

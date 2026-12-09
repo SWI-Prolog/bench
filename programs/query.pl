@@ -14,6 +14,15 @@ top:-query.
 query :- query(_), fail.
 query.
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    findall(Q, query(Q), Qs),
+    Qs == [ [indonesia,223,pakistan,219], [uk,650,w_germany,645],
+            [italy,477,philippines,461], [france,246,china,244],
+            [ethiopia,77,mexico,76]
+          ].
+
 query([C1,D1,C2,D2]) :-
     density(C1,D1),
     density(C2,D2),

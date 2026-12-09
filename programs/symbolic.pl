@@ -36,6 +36,10 @@ top :-
     ;   throw(error(checksum(symbolic, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 seed(4711).
 
 random(Max, S0, S, R) :-

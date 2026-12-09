@@ -14,6 +14,22 @@ top:-
 top :- true.
 %write(wrong), nl.
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    eliminate_disjunctions([(a(A,B,C):-(b(A);c(C)))],X,Y,[]),
+    inst_vars((X,Y)),
+    !,
+    X = [(a(A1,B1,C1):-'_dummy_0'(P1,P2))],
+    Y = [('_dummy_0'(Q1,Q2):-b(QB)), ('_dummy_0'(R1,R2):-c(RC))],
+    (   P1-P2 == A1-C1                  % the argument order of _dummy_0
+    ->  QB == Q1, RC == R2              % depends on the standard order
+    ;   P1-P2 == C1-A1                  % of variables, as do the names
+    ->  QB == Q2, RC == R1              % given by inst_vars/1
+    ),
+    sort([A1,B1,C1,Q1,Q2,R1,R2], Names),
+    Names = [_,_,_,_,_,_,_].
+
 eliminate_disjunctions(OneProc,NewProc,NewClauses,Link) :-
 	gather_disj(OneProc,NewProc,Disj,[]),
     treat_disj(Disj,NewClauses,Link).

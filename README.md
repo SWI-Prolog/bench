@@ -9,9 +9,10 @@ avoiding GC because some old implementations   did  not provide it. Also
 many todays application manage a lot of text, often using atoms. None of
 the benchmarks is concerned with that.
 
-Each test is a non-modular  program   that  provides  a single predicate
-top/0. The driver run.pl loads  all  programs   in  their  own module. I
-modified most of the driver. The toplevel  is run(+Factor). Each test is
+Each test is a non-modular program  that   provides  a  predicate top/0
+that runs the benchmark and verify/0  that   checks  its answer. The
+driver run.pl loads all programs in  their   own  module. I modified
+most of the driver. The toplevel  is run(+Factor). Each test is
 callibrated to be run approximately  the   same  time. Factor scales the
 number of iterations. Factor=1 is callibrated for 1 second per benchmark
 on  an  AMD3950X,  SWI-Prolog  8.5.2,  GCC-11  using  CMake  build  type
@@ -30,6 +31,23 @@ SWI-Prolog 8.5.2.   You can  speedup the run  using `--speedup=Times`,
 e.g.
 
     swipl run.pl --speedup=10
+
+Each program defines verify/0, which runs the benchmark once and checks
+its answer.  To check all answers rather than timing the programs, run
+
+    swipl run.pl --verify
+
+On other systems that load `run.pl`, call verify_all/0.  To verify
+other systems, use `compare.pl` (see below), e.g.
+
+    swipl compare.pl --verify swipl xsb scryer
+
+This prints a table with  the  result   of  each  program on each system,
+followed by the reasons why some  programs   were  not run on some
+systems.  It exits with status 1 if a program fails or raises an error.
+The scripts that prepare the other  ports   (see  _Porting_)  run
+verify/0 as well, so a program that computes a wrong answer on such a
+system is reported as "failed port test".
 
 To create a chart comparing multiple systems run e.g.
 
@@ -53,7 +71,14 @@ The results of each system are cached  in `data/<system>-<speedup>.csv`.
 A system with cached results is not run again, so you can add a system
 to an existing comparison cheaply.  Use `--renew` to run all given
 systems again, or delete the CSV file of a system to rerun only that
-one.  `--prepare` implies `--renew`.
+one.
+
+The ported systems (see _Porting_) use prepared copies of the programs.
+These are prepared again if they are older than the programs or the
+port scripts.  Use `--prepare` to prepare them again regardless; this
+only prepares the given systems and does not run the benchmarks, e.g.
+
+    swipl compare.pl --prepare xsb scryer
 
 Slow systems may be run with a  higher   speedup  using `system@speedup`,
 e.g.
@@ -137,9 +162,13 @@ compare:system('swipl-here',
        'SWI-Prolog (../build.pgo/src/swipl, -O)',
        '../build.pgo/src/swipl',
        Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
+       ['-O', 'run.pl' | Args],
        [],
-       "").
+       "") :-
+    (   Speedup == verify               % swipl compare.pl --verify
+    ->  Args = ['--verify', '--csv']
+    ;   Args = ['--csv', '--speedup', Speedup]
+    ).
 ```
 
 
@@ -198,7 +227,9 @@ that can  be loaded.  Once you  know how to  do that, copy one  of the
     can run.
 
 Now,  copy   and  edit   `port/run/<system>.pl`  and   finally  extend
-`compare.pl` to include the new system.
+`systems.pl` to include the new system.  The driver provides `run(Factor)`
+and, by including `port/run/verify.pl` and defining run_verify/1, also
+verify_all/0 for `compare.pl --verify`.
 
 
 ## Programs modelled after real code

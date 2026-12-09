@@ -27,6 +27,10 @@ top :-
     ;   throw(error(checksum(nlp, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 process_sentences([], Sum, Sum).
 process_sentences([S|Ss], Sum0, Sum) :-
     process_sentence(S, Parses, Answers),

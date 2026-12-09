@@ -36,6 +36,10 @@ top :-
     ;   throw(error(checksum(datastruct, Sum), _))
     ).
 
+%   top/0 checks the answer of the benchmark.
+
+verify :- top.
+
 random(Max, S0, S, R) :-
     % (S0*1103515245 + 12345) /\ 2147483647, keeping intermediate
     % results below 2^47 for systems with 60-bit integers

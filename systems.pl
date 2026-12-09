@@ -97,6 +97,31 @@ excludes(ciao,   queens_clpfd, 'clpfd: abs/1 constraint fails').
 excludes(scryer, fib,          'Scryer bug: tabling after abolish_all_tables').
 excludes(scryer, pingpong,     'tabling too slow (quadratic)').
 
+%!  run_args(+Speedup, -Args) is det.
+%!  run_goal(+Speedup, -Goal) is det.
+%!  csv_goal(+Speedup, -Goal) is det.
+%
+%   Map Speedup, a number or `verify`, to the command line arguments
+%   for SWI-Prolog's `run.pl`, the goal for the port drivers in
+%   `port/run` or the goal for systems that load `run.pl`.
+
+run_args(verify, Args) =>
+    Args = ['--verify', '--csv'].
+run_args(Speedup, Args) =>
+    Args = ['--csv', '--speedup', Speedup].
+
+run_goal(verify, Goal) =>
+    Goal = verify_all.
+run_goal(Speedup, Goal) =>
+    Factor is 1.0/Speedup,
+    Goal = run(Factor).
+
+csv_goal(verify, Goal) =>
+    Goal = verify_all(csv).
+csv_goal(Speedup, Goal) =>
+    Factor is 1.0/Speedup,
+    Goal = run(Factor, csv).
+
 %!  system(+Id, -Label, -Exe, +Speedup, -Argv, -Options, -Script) is det.
 %
 %   Specify a system for running the benchmark.
@@ -106,6 +131,9 @@ excludes(scryer, pingpong,     'tabling too slow (quadratic)').
 %   @arg Exe	is the executable to run.  Typically a file name or
 %               path(Prog) to find the executable in `$PATH`.
 %   @arg Speedup is the desired speedup (reduction of the iteration count)
+%               or `verify` to check the answers of the programs rather
+%               than timing them.  See run_args/2, run_goal/2 and
+%               csv_goal/2.
 %   @arg Argv	are the command line arguments to pass to Exe
 %   @arg Options are options to pass to process_create/3
 %   @arg Script is a string that is send to the standard input of the
@@ -115,59 +143,66 @@ system('swipl-stable',
        'SWI-Prolog (-O,stable)',
        '/home/jan/src/swipl/build/src/swipl',
        Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
+       ['-O', 'run.pl' | Args],
        [],
-       "").
+       "") :-
+    run_args(Speedup, Args).
 system('swipl-pgo',
        'SWI-Prolog (-O,PGO)',
        '../build.pgo/src/swipl',
        Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
+       ['-O', 'run.pl' | Args],
        [],
-       "").
+       "") :-
+    run_args(Speedup, Args).
 system('swipl',
        'SWI-Prolog (-O,no PGO)',
        '../build/src/swipl',
        Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
+       ['-O', 'run.pl' | Args],
        [],
-       "").
+       "") :-
+    run_args(Speedup, Args).
 system('swipl-clang',
        'SWI-Prolog (-O,Clang-21)',
        '../build.clang/src/swipl',
        Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
+       ['-O', 'run.pl' | Args],
        [],
-       "").
+       "") :-
+    run_args(Speedup, Args).
 system('swipl-no-O',
        'SWI-Prolog (PGO)',
        path(swipl),
        Speedup,
-       ['run.pl', '--csv', '--speedup', Speedup],
+       ['run.pl' | Args],
        [],
-       "").
+       "") :-
+    run_args(Speedup, Args).
 system('swipl-st',
        'SWI-Prolog (no threads,-O)',
        '../build.single/src/swipl',
        Speedup,
-       ['-O', 'run.pl', '--csv', '--speedup', Speedup],
+       ['-O', 'run.pl' | Args],
        [],
-       "").
+       "") :-
+    run_args(Speedup, Args).
 system('swipl-wasm',
        'SWI-Prolog (WASM,-O)',
        path(node),
        Speedup,
-       ['../build.wasm/src/swipl.js',
-        '-O', 'run.pl', '--csv', '--speedup', Speedup],
+       ['../build.wasm/src/swipl.js', '-O', 'run.pl' | Args],
        [],
-       "").
+       "") :-
+    run_args(Speedup, Args).
 system('swipl-win64',
        'SWI-Prolog (Win64,-O,PGO)',
        '../build.win64/src/swipl.exe',
        Speedup,
-       [ '-O', 'run.pl', '--csv', '--speedup', Speedup],
+       [ '-O', 'run.pl' | Args],
        [],
-       "").
+       "") :-
+    run_args(Speedup, Args).
 system(gprolog,
        'GNU-Prolog',
        path(gprolog),
@@ -176,16 +211,19 @@ system(gprolog,
         '--entry-goal', Goal, '--entry-goal', halt],
        [],
        "") :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q', [run(Factor)]).
+    run_goal(Speedup, Run),
+    format(string(Goal), '~q', [Run]).
 system('gprolog-native',
        'GNU-Prolog (native)',
        path(sh),
        Speedup,
-       ['port/run/gprolog-native.sh', Factor],
+       ['port/run/gprolog-native.sh', Arg],
        [],
        "") :-
-    Factor is 1.0/Speedup.
+    (   Speedup == verify
+    ->  Arg = verify
+    ;   Arg is 1.0/Speedup
+    ).
 system(yap,
        'YAP',
        path(yap),
@@ -193,8 +231,8 @@ system(yap,
        ['-l', 'run.pl', '-g', Goal],
        [],
        "") :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q', [(run(Factor,csv),halt)]).
+    csv_goal(Speedup, Run),
+    format(string(Goal), '~q', [(Run,halt)]).
 system(sicstus,
        'SICStus Prolog',
        path(sicstus),
@@ -203,9 +241,10 @@ system(sicstus,
        [],
        Script
       ) :-
-    Factor is 1.0/Speedup,
-    Script = {|string(Factor)||
-              | run({Factor},csv).
+    csv_goal(Speedup, Run),
+    format(string(Goal), '~q', [Run]),
+    Script = {|string(Goal)||
+              | {Goal}.
               | halt.
               |}.
 system(scryer,
@@ -216,8 +255,8 @@ system(scryer,
        [],
        ""
       ) :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q', [run(Factor)]).
+    run_goal(Speedup, Run),
+    format(string(Goal), '~q', [Run]).
 system(xsb,
        'XSB',
        path('xsb'),
@@ -226,12 +265,13 @@ system(xsb,
        [],
        Script
       ) :-
-    Factor is 1.0/Speedup,
-    Script = {|string(Factor)||
+    run_goal(Speedup, Run),
+    format(string(Goal), '~q', [Run]),
+    Script = {|string(Goal)||
               | add_lib_dir('port/programs/xsb').
               | compile('port/run/xsb').
               | ['port/run/xsb'].
-              | run({Factor}).
+              | {Goal}.
               |}.
 system(trealla,
        'Trealla Prolog',
@@ -240,8 +280,8 @@ system(trealla,
        [ '-g', Goal, '-l', 'include_all.pl' ],
        [ cwd('port/programs/trealla') ],
        "") :-
-    Factor is 1.0/Speedup,
-    format(string(Goal), '~q', [(run(Factor),halt)]).
+    run_goal(Speedup, Run),
+    format(string(Goal), '~q', [(Run,halt)]).
 system(ciao,
        'Ciao Prolog',
        path(ciaosh),
@@ -249,10 +289,11 @@ system(ciao,
        [ '-q' ],
        [ ],
        Script) :-
-    Factor is 1.0/Speedup,
-    Script = {|string(Factor)||
+    run_goal(Speedup, Run),
+    format(string(Goal), '~q', [Run]),
+    Script = {|string(Goal)||
               | ['port/run/ciao.pl'].
-              | run({Factor}).
+              | {Goal}.
               |}.
 
 system(eclipse,
@@ -262,6 +303,6 @@ system(eclipse,
        [ '-L', iso, '-e', Goal ],
        [],
        "") :-
-    Factor is 1.0/Speedup,
+    run_goal(Speedup, Run),
     format(string(Goal), '~q',
-           [(compile('port/run/eclipse.pl'), run(Factor), halt)]).
+           [(compile('port/run/eclipse.pl'), Run, halt)]).

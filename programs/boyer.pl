@@ -14,6 +14,16 @@ top :-
     rewrite(Wff,NewWff),
     tautology(NewWff,[],[]).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    wff(Wff),
+    rewrite(Wff,NewWff),
+    !,
+    verify_sum(NewWff, Sum),
+    Sum == 796102143,
+    tautology(NewWff,[],[]).
+
 wff(implies(and(implies(X,Y),
                 and(implies(Y,Z),
                     and(implies(Z,U),
@@ -387,3 +397,76 @@ times(X,         boyer_difference(C,W),boyer_difference(times(C,X),times(W,X))) 
 times(X,         add1(Y),        if(numberp(Y),
                                     myplus(X,times(X,Y)),
                                     fix(X))                       ).
+
+%   verify_sum(+Term, -Sum) computes a checksum of Term for verify/0,
+%   numbering variables in order of appearance.  Names are hashed
+%   without the part up to the last colon because port/tools/modularize.pl
+%   renames functors that are also local predicates to Program:Name.
+
+verify_sum(T, S) :-
+    verify_sum(T, 0, S, [], _).
+
+verify_sum(T, S0, S, V0, V) :-
+    var(T),
+    !,
+    verify_var(V0, T, 1, I, V),
+    S is (S0*7 + I) mod 1000000007.
+verify_sum(T, S0, S, V, V) :-
+    integer(T),
+    !,
+    S is (S0*13 + T) mod 1000000007.
+verify_sum(T, S0, S, V, V) :-           % SWI-Prolog 7 [] is not an atom
+    T == [],
+    !,
+    S is (S0*17 + 2) mod 1000000007.
+verify_sum(T, S0, S, V, V) :-
+    atom(T),
+    !,
+    atom_codes(T, Cs),
+    verify_name(Cs, S0, S).
+verify_sum([H|T], S0, S, V0, V) :-      % list cell names differ
+    !,
+    S1 is (S0*23 + 1) mod 1000000007,
+    verify_sum(H, S1, S2, V0, V1),
+    verify_sum(T, S2, S, V1, V).
+verify_sum(T, S0, S, V0, V) :-
+    functor(T, Name, Arity),
+    atom_codes(Name, Cs),
+    verify_name(Cs, S0, S1),
+    S2 is (S1*19 + Arity) mod 1000000007,
+    verify_args(1, Arity, T, S2, S, V0, V).
+
+verify_args(I, N, T, S0, S, V0, V) :-
+    (   I > N
+    ->  S = S0,
+        V = V0
+    ;   arg(I, T, A),
+        verify_sum(A, S0, S1, V0, V1),
+        I1 is I+1,
+        verify_args(I1, N, T, S1, S, V1, V)
+    ).
+
+verify_name(Cs0, S0, S) :-
+    verify_unqualify(Cs0, Cs0, Cs),
+    verify_codes(Cs, S0, S).
+
+verify_unqualify([], Cs, Cs).
+verify_unqualify([C|T], Cs0, Cs) :-
+    (   C =:= 58                        % 0':
+    ->  verify_unqualify(T, T, Cs)
+    ;   verify_unqualify(T, Cs0, Cs)
+    ).
+
+verify_codes([], S, S).
+verify_codes([C|Cs], S0, S) :-
+    S1 is (S0*31 + C) mod 1000000007,
+    verify_codes(Cs, S1, S).
+
+verify_var([], V, I, I, [V]).
+verify_var([H|T], V, I0, I, [H|T1]) :-
+    (   H == V
+    ->  I = I0,
+        T1 = T
+    ;   I1 is I0+1,
+        verify_var(T, V, I1, I, T1)
+    ).

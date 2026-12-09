@@ -88,10 +88,12 @@ write_include(Out, OkFiles) :-
            {|string||
             :- discontiguous(has_program/1).
             :- discontiguous(run_top/1).
+            :- discontiguous(run_verify/1).
            |}),
     maplist(include_file(Out), OkFiles),
     format(Out, '~n', []),
-    maplist(run_top_clause(Out), OkFiles).
+    maplist(run_top_clause(Out), OkFiles),
+    maplist(run_verify_clause(Out), OkFiles).
 
 %   GNU Prolog runs a goal called through call/1 from the driver's
 %   negation several times slower than a direct call, so we generate
@@ -103,15 +105,34 @@ run_top_clause(Out, File) :-
     atom_concat(Prog, ':top', Top),
     format(Out, '~q.~n', [(run_top(Prog) :- Top)]).
 
+run_verify_clause(Out, File) :-
+    file_base_name(File, Base),
+    file_name_extension(Prog, _, Base),
+    atom_concat(Prog, ':verify', Verify),
+    format(Out, '~q.~n', [(run_verify(Prog) :- Verify)]).
+
 include_file(Out, File) :-
     file_base_name(File, RelFile),
     format(Out, ':- include(~q).~n', [RelFile]).
+
+%   test_file(+File) is semidet.
+%
+%   True when GNU Prolog can load File and both top/0 and verify/0
+%   succeed.  We run them in separate processes because GNU Prolog has
+%   no garbage collector and does not reclaim the memory used by top/0,
+%   so some programs run out of stack if verify/0 runs in the same
+%   process.  A goal that fails prints a warning.
 
 test_file(File) :-
     debug(port, "Testing whether GNU-prolog can load ~q ...", [File]),
     file_base_name(File, Base),
     file_name_extension(Prog, _, Base),
-    format(string(Goal), "'~w:top'", [Prog]),
+    test_goal(File, Prog, top),
+    test_goal(File, Prog, verify),
+    debug(port, "   --> ok", []).
+
+test_goal(File, Prog, Pred) :-
+    format(string(Goal), "'~w:~w'", [Prog, Pred]),
     process_create(path('gprolog'),
                    [ '--quiet', '--consult-file', File,
                      '--entry-goal', Goal, '--entry-goal', halt ],
@@ -127,9 +148,8 @@ test_file(File) :-
     process_wait(PID, Status),
     (   Status == exit(0),
         ErrString == "",
-        OutString == "",
-        debug(port, "   --> ok", [])
+        OutString == ""
     ->  true
-    ;   debug(port, "   --> FAILED: ~s", [OutString]),
+    ;   debug(port, "   --> ~w/0 FAILED: ~s", [Pred, OutString]),
         fail
     ).

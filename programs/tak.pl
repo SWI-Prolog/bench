@@ -11,6 +11,10 @@ top:-tak.
 
 tak :- tak(18,12,6,_).
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :- tak(18,12,6,A), !, A == 7.
+
 tak(X,Y,Z,A) :-
         X =< Y,
         Z = A.

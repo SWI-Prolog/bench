@@ -7,7 +7,16 @@
 % MONEY
 % where each letter is a distinct digit.
 
-top:-
+top :- sendmore(_), fail.
+top.
+
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    findall(Digits, sendmore(Digits), All),
+    All == [[9,5,6,7,1,0,8,2]].
+
+sendmore([S,E,N,D,M,O,R,Y]) :-
 	digit(D), digit(E), D=\=E,
 	sumdigit(0, D, E, Y, C1),
 	digit(N), N=\=Y, N=\=E, N=\=D,
@@ -17,13 +26,11 @@ top:-
 	sumdigit(C2,E, O, N, C3),
 	leftdigit(S), S=\=O, S=\=R, S=\=N, S=\=Y, S=\=E, S=\=D,
 	leftdigit(M), M=\=S, M=\=O, M=\=R, M=\=N, M=\=Y, M=\=E, M=\=D,
-	sumdigit(C3,S, M, O, M),
+	sumdigit(C3,S, M, O, M).
 	% write(' '),write(S),write(E),write(N),write(D),nl,
 	% write('+'),write(M),write(O),write(R),write(E),nl,
 	% write('-----'),nl,
-	% write(M),write(O),write(N),write(E),write(Y),nl,nl,
-	fail.
-top.
+	% write(M),write(O),write(N),write(E),write(Y),nl,nl.
 
 sumdigit(C, A, B, S, D) :-
 	X is (C+A+B),

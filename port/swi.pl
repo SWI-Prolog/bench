@@ -68,6 +68,17 @@ bench(Options) :-
     !,
     tune_counts.
 bench(Options) :-
+    option(verify(true), Options),
+    !,
+    (   option(csv(true), Options)
+    ->  Format = csv
+    ;   Format = default
+    ),
+    (   verify_all(Format)
+    ->  true
+    ;   halt(1)
+    ).
+bench(Options) :-
     option(interleaved(Bool), Options),
     option(speedup(N), Options, 1),
     !,
@@ -89,11 +100,13 @@ opt_type(s,           speedup,     number).
 opt_type(calibrate,   calibrate,   boolean).
 opt_type(interleaved, interleaved, boolean).
 opt_type(det,         det,         boolean).
+opt_type(verify,      verify,      boolean).
 
 opt_help(csv,         "Use CSV output format").
 opt_help(speedup,     "Speedup tests (10 means 10 times faster)").
 opt_help(calibrate,   "Generate program/2 clauses from current timing").
 opt_help(interleaved, "Time all tests interleaved or sequential").
+opt_help(verify,      "Check the answer of each program instead of timing").
 opt_help(det,         "Chain iterations deterministically instead of \c
                        backtracking over each, so GC sees their garbage").
 

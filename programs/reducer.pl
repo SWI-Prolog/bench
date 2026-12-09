@@ -14,6 +14,14 @@ top :-
 	try(quick([3,1,2]), _Ans2).
 %	write(_ans2), nl.
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    try(fac(3), Ans1), !,
+    Ans1 == 6,
+    try(quick([3,1,2]), Ans2), !,
+    Ans2 == [1,2,3].
+
 try(_inpexpr, _anslist) :-
 	listify(_inpexpr, _list),
 	curry(_list, _curry),

@@ -13,6 +13,13 @@ top:-mu.
 
 mu :- theorem([m,u,i,i,u], 5, _), !.
 
+%   verify/0 checks the answer of the benchmark.
+
+verify :-
+    theorem([m,u,i,i,u], 5, P), !,
+    P == [[3,m,u,i,i,u], [3,m,u,i,i,i,i,i], [2,m,i,i,i,i,i,i,i,i],
+          [2,m,i,i,i,i], [2,m,i,i], [a,m,i]].
+
 theorem([m,i], _, [[a|[m,i]]]).
 theorem(R, Depth, [[N|R]|P]) :-
     Depth > 0,

@@ -38,6 +38,11 @@ Not working.  See ../prepare/trealla.pl
 
 :- include(include_all).
 :- include(programs).
+:- include('port/run/verify').
+
+run_verify(Program) :-
+    atom_concat(Program, ':verify', Goal),
+    call(Goal).
 
 run(F) :-
     run(user_output, F, csv).
